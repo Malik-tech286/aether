@@ -1,9 +1,10 @@
 # This fork: speed test + a browser that can drive a router
 
-Fork of [aether-aiagent/aether](https://github.com/aether-aiagent/aether) with three
-small, isolated additions, made for an Android TV box (X96Q, Android 10) that is used
+Fork of [aether-aiagent/aether](https://github.com/aether-aiagent/aether) based on release tag
+**v3.3** (`0665daf`, versionName 3.3, versionCode 45), with three small, isolated additions, made for an Android TV box (X96Q, Android 10) that is used
 to manage a ZLT S50 router on the local network. Upstream is unchanged apart from the
-files listed at the end.
+files listed at the end. The base is v3.3, the release the user was already running, not
+`main` (which still sits at 3.2).
 
 ## 1. `speed_test`: a real throughput measurement the agent can call
 
@@ -85,8 +86,30 @@ app/src/main/java/com/aether/app/browser/BrowserController.kt    (text click, se
 app/src/main/java/com/aether/app/agent/AetherEnvironmentPrompt.kt (tool family list)
 app/src/main/assets/skills/browser/SKILL.md                      (agent-facing notes)
 .github/workflows/tv-build.yml                                   (new: build + release asset)
+app/build.gradle.kts                                             (keystore credentials from env)
 .github/workflows/ci.yml, nightly.yml                            (upstream-only guard)
 ```
+
+## Signing: one stable key for every build
+
+The release variant is signed with a keystore kept in this repository's Actions
+secrets, so each build of this fork installs over the previous one and keeps its
+data (chats, settings, models).
+
+- `AETHER_KEYSTORE_B64`: the keystore, base64-encoded.
+- `AETHER_KEYSTORE_PASSWORD` / `AETHER_KEY_PASSWORD`: its passwords.
+- Alias: `aethertv`. Certificate: `CN=Aether TV build (Malik-tech286)`, RSA 2048,
+  valid until 2056.
+
+`tv-build.yml` decodes the keystore to `signing-keys/debug.keystore` (the path
+`app/build.gradle.kts` already prefers for the debug signing config, which the
+release variant uses) and fails the build if the produced APK is not signed with
+that certificate. Without the secret the build still succeeds, with a throwaway
+key and a warning.
+
+The very first install of this APK still needs any existing Aether build removed,
+because its signature comes from a different key. Every build after that installs
+over the previous one without wiping.
 
 ## Build
 

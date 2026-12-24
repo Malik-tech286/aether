@@ -91,13 +91,21 @@ android {
             // device that already has the app fail with a signature mismatch.
             // build-phone.sh may point directly to a previous private Termux key.
             // Never let a missing explicit key fall through to AGP's key generator.
+            // CI points AETHER_KEYSTORE_PATH at the stable key decoded from the
+            // repository's Actions secrets, and passes its credentials below.
             val phoneKey = rootProject.providers.gradleProperty("aetherPhoneKeyStore").orNull
-            val stableDebugKey = rootProject.file(phoneKey ?: "signing-keys/debug.keystore")
+            val envKey = System.getenv("AETHER_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+            val stableDebugKey = rootProject.file(envKey ?: phoneKey ?: "signing-keys/debug.keystore")
             if (phoneKey != null) require(stableDebugKey.isFile && stableDebugKey.canRead()) {
                 "The selected phone signing key is unavailable."
             }
             if (stableDebugKey.exists()) {
                 storeFile = stableDebugKey
+                // A CI keystore carries its own credentials; the local default
+                // key keeps AGP's built-in "android" ones.
+                System.getenv("AETHER_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }?.let { storePassword = it }
+                System.getenv("AETHER_KEY_PASSWORD")?.takeIf { it.isNotBlank() }?.let { keyPassword = it }
+                System.getenv("AETHER_KEY_ALIAS")?.takeIf { it.isNotBlank() }?.let { keyAlias = it }
             }
         }
     }

@@ -49,17 +49,46 @@ jobs:
       - name: Install Vulkan shader compiler
         run: command -v glslc >/dev/null || (sudo apt-get update && sudo apt-get install -y glslc)
 
+      # The stable keystore lives in the repository's Actions secrets, so every
+      # build of this fork is signed with the same key and installs over the
+      # previous one with its data intact. Without the secret the build still
+      # succeeds, signed with a throwaway key (a warning says so).
+      - name: Restore the stable signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.AETHER_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ]; then
+            echo "::warning::AETHER_KEYSTORE_B64 is not set; this APK will be signed with a throwaway key."
+            exit 0
+          fi
+          umask 077
+          mkdir -p signing-keys
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > signing-keys/debug.keystore
+          ls -l signing-keys/debug.keystore
+
       # -PfastApk skips R8 so the build finishes in a fraction of the time.
       - name: Assemble release APK
+        env:
+          AETHER_KEYSTORE_PASSWORD: ${{ secrets.AETHER_KEYSTORE_PASSWORD }}
+          AETHER_KEY_PASSWORD: ${{ secrets.AETHER_KEY_PASSWORD }}
+          AETHER_KEY_ALIAS: aethertv
         run: ./gradlew :app:assembleRelease -PfastApk -Pandroid.injected.testOnly=false --no-daemon --stacktrace
 
       - name: Check the APK
+        env:
+          KEYSTORE_B64: ${{ secrets.AETHER_KEYSTORE_B64 }}
         run: |
           set -euo pipefail
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/Aether-TV-router-speed.apk
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           "$tools/apksigner" verify --min-sdk-version 26 --verbose --print-certs dist/Aether-TV-router-speed.apk | tee signature.txt
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            grep -F "Aether TV build" signature.txt >/dev/null \
+              || { echo "::error::the APK is not signed with the stable Aether TV key"; exit 1; }
+            echo "signed with the stable Aether TV key"
+          fi
           "$tools/aapt" dump badging dist/Aether-TV-router-speed.apk | head -5
           unzip -l dist/Aether-TV-router-speed.apk | grep -E "lib/[^/]+/lib" | head -10
           ls -lh dist/
