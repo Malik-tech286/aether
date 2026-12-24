@@ -108,14 +108,19 @@ class BrowserClickTool(
     override val name = "browser_click"
     override val description =
         "Click an interactive element on the current browser page by its numeric id (from browser_navigate or " +
-            "browser_get_dom) or a CSS selector. Supply only one: when both are given the selector is used and " +
-            "the result says so, because an id is only valid for the page state it was indexed from. " +
-            "Automatically scrolls the element into view and returns the updated page state. Clicking a disabled " +
-            "element still dispatches the click (as a real user click would) but the result warns that nothing happened."
+            "browser_get_dom), a CSS selector, or the visible text it shows. Supply only one: selector wins over " +
+            "text, and both win over id (an id is only valid for the page state it was indexed from). Text matching " +
+            "ignores case and extra spaces, prefers the smallest element carrying the text, and climbs to the " +
+            "clickable ancestor, which is what makes it work on JavaScript UIs whose controls are plain divs and " +
+            "spans (a router admin page, for example). Dispatches pointer, mouse and DOM click events, so handlers " +
+            "bound to any of them run. Scrolls the element into view, waits for the page's own DOM work and " +
+            "requests to go quiet, then returns the updated page state plus the element it clicked. When the page " +
+            "did not change at all, the result says so instead of reporting a silent success."
     override val parametersSchema = Schema.obj(
         mapOf(
-            "id" to Schema.integer("The numeric element id from previous DOM indexing (e.g. 3). Ignored when 'selector' is supplied."),
-            "selector" to Schema.string("Optional CSS selector (e.g. '#submit-btn', 'button.primary'). Takes precedence over 'id'."),
+            "id" to Schema.integer("The numeric element id from previous DOM indexing (e.g. 3). Ignored when 'selector' or 'text' is supplied."),
+            "selector" to Schema.string("Optional CSS selector (e.g. '#submit-btn', 'button.primary'). Takes precedence over 'id' and 'text'."),
+            "text" to Schema.string("Optional visible text of the control (e.g. 'Network', 'Login', 'Save'). Case and whitespace are ignored."),
         ),
     )
     override val isReadOnly = false
@@ -123,13 +128,14 @@ class BrowserClickTool(
     override suspend fun execute(args: JsonObject, ctx: ToolContext): ToolResult {
         val id = args["id"]?.jsonPrimitive?.intOrNull
         val selector = args["selector"]?.jsonPrimitive?.content
+        val text = args["text"]?.jsonPrimitive?.content
 
-        if (id == null && selector.isNullOrBlank()) {
-            throw ToolFailure("Provide either 'id' (integer) or 'selector' (string) to click an element.")
+        if (id == null && selector.isNullOrBlank() && text.isNullOrBlank()) {
+            throw ToolFailure("Provide 'id' (integer), 'selector' (string) or 'text' (visible label) to click an element.")
         }
 
         return try {
-            val state = controller.click(elementId = id, selector = selector)
+            val state = controller.click(elementId = id, selector = selector, text = text)
             ToolResult(true, formatBrowserState(state))
         } catch (e: Exception) {
             ToolResult(false, "Failed to click element: ${e.message}")
@@ -430,10 +436,14 @@ class BrowserEvalTool(
     override val description =
         "Evaluate JavaScript in the page context inside a sandboxed async function: `await` is allowed, the " +
         "completion value (or an explicit `return`) is the result, and thrown errors are reported as tool " +
-        "failures. Each call is isolated; persist state via localStorage/sessionStorage, not globals."
+        "failures. A returned promise is awaited (up to timeout_ms), and a returned fetch() Response comes " +
+        "back as its status, headers and body, so `return fetch('/cgi-bin/x.cgi?y=1')` reads the answer back. " +
+        "Objects come back as JSON, DOM nodes as their HTML, cycles are marked instead of failing. " +
+        "Each call is isolated; persist state via localStorage/sessionStorage, not globals."
     override val parametersSchema = Schema.obj(
         mapOf(
             "code" to Schema.string("JavaScript to run, e.g. `return document.title;` or `await fetch('/api').then(r => r.json())`."),
+            "timeout_ms" to Schema.integer("How long to wait for a returned promise to settle (default 20000, max 60000)."),
         ),
         required = listOf("code"),
     )
@@ -442,9 +452,10 @@ class BrowserEvalTool(
     override suspend fun execute(args: JsonObject, ctx: ToolContext): ToolResult {
         val code = args["code"]?.jsonPrimitive?.content
             ?: throw ToolFailure("Missing required argument: code")
+        val timeoutMs = (args["timeout_ms"]?.jsonPrimitive?.intOrNull ?: 20_000).coerceIn(1_000, 60_000)
 
         return try {
-            val outcome = controller.evalUser(code)
+            val outcome = controller.evalUser(code, awaitPromiseMs = timeoutMs.toLong())
             val notices = outcome.notices.joinToString("") { "\nBrowser notice: $it" }
             if (outcome.ok) {
                 ToolResult(true, "Result: ${outcome.value}$notices")

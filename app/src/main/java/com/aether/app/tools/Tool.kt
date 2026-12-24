@@ -146,6 +146,7 @@ class ToolRegistry(private val tools: List<Tool>) {
                         pageReader = SearchPageReader(pages::readText), setup = searchSetup, refreshSetup = searchSetupRefresh)
                 },
                 HttpRequestTool(httpClient) { linuxEnv.githubToken() },
+                SpeedTestTool(httpClient),
                 AskUserTool(),
                 StorageAccessTool { shellRouter.isAllFilesAccess() },
                 VisualGuideTool(),
