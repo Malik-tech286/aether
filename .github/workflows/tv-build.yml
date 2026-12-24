@@ -3,9 +3,10 @@ name: TV build (fork)
 # Builds a release APK on this fork and publishes it as a GitHub Release asset,
 # so the APK can be downloaded from a phone or the TV box itself with no login.
 #
-# The release variant is signed with the runner's debug key (same as upstream's
-# install-repair workflow): it installs over the official build only if that key
-# matches, so uninstall the Play/GitHub build first.
+# Every build is signed with the stable Aether TV key kept in this repository's
+# Actions secrets (CN "Aether TV build (Malik-tech286)"), so a new build installs
+# over the previous one with its data intact. Only the first install needs any
+# earlier Aether build removed, because that one came from a different key.
 on:
   workflow_dispatch:
   push:
