@@ -24,6 +24,8 @@ concurrency:
 
 jobs:
   build:
+    # Upstream only: this fork builds through tv-build.yml.
+    if: github.repository == 'aether-aiagent/aether'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.webkit.ConsoleMessage
+import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -39,7 +40,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -146,11 +149,27 @@ open class AgentWebChromeClient(private val controller: BrowserController?) : We
  * Which element an action targets. Exactly one of the two is set, chosen by
  * [BrowserController.resolveElementTarget].
  */
-data class ElementTarget(val elementId: Int?, val selector: String?) {
+data class ElementTarget(
+    val elementId: Int?,
+    val selector: String?,
+    /**
+     * Visible text to match, for pages whose controls have no usable id or
+     * selector (a router's JavaScript UI, for example). Only used when neither
+     * an id nor a selector was supplied.
+     */
+    val text: String? = null,
+) {
     /** How this target is named in an error message. */
     val errorSubject: String
-        get() = if (selector != null) "Element matching '$selector'" else "Element $elementId"
+        get() = when {
+            selector != null -> "Element matching '$selector'"
+            text != null -> "Element showing the text '$text'"
+            else -> "Element $elementId"
+        }
 }
+
+/** What the page reports about its own activity: DOM mutations and requests in flight. */
+internal data class PageActivity(val mutations: Int, val pending: Int, val ready: String)
 
 /** Saved screenshot outcome containing workspace relative path, cache file, and size. */
 data class BrowserScreenshotResult(
@@ -394,6 +413,12 @@ class BrowserController(
 
             settings.setSupportMultipleWindows(true)
             settings.javaScriptCanOpenWindowsAutomatically = true
+            // A router or other device UI logs in once and keeps a session
+            // cookie; accept and share it across the pages the agent visits.
+            runCatching {
+                CookieManager.getInstance().setAcceptCookie(true)
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            }
             webChromeClient = object : AgentWebChromeClient(this@BrowserController) {
                 override fun onConsoleMessage(msg: ConsoleMessage?): Boolean {
                     recordConsoleMessage(msg, url.orEmpty())
@@ -662,9 +687,69 @@ class BrowserController(
      */
     private suspend fun awaitSettle(generationBefore: Int, urlBefore: String?): NavigationOutcome {
         val outcome = awaitNavigation(generationBefore, urlBefore)
-        if (!outcome.started) delay(350) // brief settle for SPA re-renders
+        // A JavaScript-driven page (a router's UI, an SPA) changes without any
+        // navigation at all, so wait for its own DOM work and in-flight
+        // requests to go quiet instead of guessing a fixed delay.
+        if (!outcome.started) awaitDomQuiet()
         awaitScrollSettle()
+        persistCookies()
         return outcome
+    }
+
+    /**
+     * One read of the page's own activity counters. The page installs a
+     * MutationObserver and wraps fetch/XHR the first time it is probed (see
+     * [QUIET_PROBE_SCRIPT]); every later probe reports how many DOM mutations
+     * have happened and how many requests are still in flight.
+     */
+    private suspend fun readQuietProbe(): PageActivity? {
+        val decoded = decodeJsJson(evalRaw(QUIET_PROBE_SCRIPT)) ?: return null
+        return runCatching {
+            val obj = jsJson.parseToJsonElement(decoded).jsonObject
+            val ok = obj["ok"]?.let { (it as? JsonPrimitive)?.booleanOrNull } ?: false
+            if (!ok) {
+                null
+            } else {
+                PageActivity(
+                    mutations = obj["mutations"]?.jsonPrimitive?.intOrNull ?: 0,
+                    pending = obj["pending"]?.jsonPrimitive?.intOrNull ?: 0,
+                    ready = obj["ready"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                )
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * Waits until the page stops changing: no new DOM mutations and no request
+     * in flight for [quietMs], bounded by [maxMs]. Returns the last reading, or
+     * null when the page cannot answer the probe.
+     */
+    private suspend fun awaitDomQuiet(maxMs: Long = 4_000, quietMs: Long = 300): PageActivity? {
+        var last = readQuietProbe() ?: return null
+        var stableSince = System.currentTimeMillis()
+        val deadline = System.currentTimeMillis() + maxMs
+        while (System.currentTimeMillis() < deadline) {
+            delay(120)
+            val now = readQuietProbe() ?: return last
+            if (now.mutations != last.mutations || now.pending > 0) {
+                stableSince = System.currentTimeMillis()
+            } else if (System.currentTimeMillis() - stableSince >= quietMs) {
+                return now
+            }
+            last = now
+        }
+        return last
+    }
+
+    /**
+     * Writes the WebView cookie store to disk. A router login lives in a
+     * session cookie, and the store is only guaranteed to be on disk after a
+     * flush, so a session survives the process being killed between tool calls.
+     */
+    private suspend fun persistCookies() {
+        withContext(Dispatchers.Main) {
+            runCatching { CookieManager.getInstance().flush() }
+        }
     }
 
     /**
@@ -727,7 +812,9 @@ class BrowserController(
                 track("navigate", detail, ok = false)
                 throw IllegalStateException(describeFailedNavigation(target, outcome))
             }
+            awaitDomQuiet(3_000)
             awaitScrollSettle()
+            persistCookies()
             return extractState().withLoadNote(outcome)
         } catch (e: Exception) {
             track("navigate", detail, ok = false)
@@ -772,10 +859,10 @@ class BrowserController(
      * Throws when the element is missing so the agent knows nothing happened.
      * A supplied selector wins over a supplied id (see [resolveElementTarget]).
      */
-    suspend fun click(elementId: Int? = null, selector: String? = null): BrowserState {
-        val target = resolveElementTarget(elementId, selector)
-            ?: throw IllegalArgumentException("Either elementId or selector must be provided.")
-        val detail = target.selector?.take(80) ?: "#${target.elementId}"
+    suspend fun click(elementId: Int? = null, selector: String? = null, text: String? = null): BrowserState {
+        val target = resolveElementTarget(elementId, selector, text)
+            ?: throw IllegalArgumentException("Provide an element id, a CSS selector, or the visible text of the control.")
+        val detail = target.selector?.take(80) ?: target.text?.take(60)?.let { "text=$it" } ?: "#${target.elementId}"
         track("click", detail)
         val js = buildClickJs(target)
 
@@ -783,6 +870,7 @@ class BrowserController(
         // be waited out, and a click that does not must not be.
         val before = committedPageUrl()
         val generationBefore = loadTracker.currentGeneration
+        val probeBefore = readQuietProbe()
         try {
             val raw = evalRaw(js)
             val error = parseActionError(raw)
@@ -791,7 +879,25 @@ class BrowserController(
                 throw IllegalStateException(error)
             }
             val outcome = awaitSettle(generationBefore, before)
-            return withActionNote(extractState(), raw, elementId, target).withLoadNote(outcome)
+            var state = withActionNote(extractState(), raw, elementId, target)
+            // A click on a JavaScript-driven page can succeed and still change
+            // nothing visible. Say so instead of letting the agent retry blind
+            // (on-device QA: a router UI ignored a click and the tool reported
+            // an ordinary success).
+            if (!outcome.started && probeBefore != null) {
+                val probeAfter = readQuietProbe()
+                if (probeAfter != null && probeAfter.mutations == probeBefore.mutations) {
+                    state = state.copy(
+                        error = listOfNotNull(
+                            state.error,
+                            "no page change after the click: no navigation and no DOM mutation. " +
+                                "On a JavaScript-driven page, call the site's own handler with browser_eval " +
+                                "(browser_get_logs shows any JS error)",
+                        ).joinToString("; "),
+                    )
+                }
+            }
+            return state.withLoadNote(outcome)
         } catch (e: IllegalStateException) {
             throw e
         } catch (e: Exception) {
@@ -849,7 +955,11 @@ class BrowserController(
         } else {
             null
         }
-        val note = listOfNotNull(parseActionWarning(raw), override).joinToString("; ")
+        val note = listOfNotNull(
+            parseActionWarning(raw),
+            parseActionMatched(raw)?.let { "clicked $it" },
+            override,
+        ).joinToString("; ")
         if (note.isEmpty()) return state
         return state.copy(error = listOfNotNull(state.error, note).joinToString("; "))
     }
@@ -1105,7 +1215,7 @@ class BrowserController(
      * staged into window.__aetherAsync by the page and polled here, so
      * `await`-style async evals work up to [awaitPromiseMs].
      */
-    suspend fun evalUser(code: String, awaitPromiseMs: Long = 10_000): BrowserEvalOutcome {
+    suspend fun evalUser(code: String, awaitPromiseMs: Long = 20_000): BrowserEvalOutcome {
         val detail = code.replace('\n', ' ').take(80)
         return try {
             var outcome = parseEvalOutcome(evalRaw(buildEvalJs(code)))
@@ -1550,6 +1660,58 @@ class BrowserController(
                 "href: String(window.location.href || ''), " +
                 "ready: document.readyState === 'complete' }); } catch (e) { return ''; } })()"
 
+        /**
+         * Activity counters for a page that changes without navigating. The
+         * first probe installs a MutationObserver and wraps fetch/XHR; later
+         * probes report the totals, so a caller can wait for the page to go
+         * quiet instead of guessing a delay. Install is idempotent and lives in
+         * the document, so a navigation starts from zero again.
+         */
+        internal val QUIET_PROBE_SCRIPT = """
+            (function(){
+              try {
+                var q = window.__aetherQuiet;
+                if (!q) {
+                  q = { mutations: 0, pending: 0 };
+                  window.__aetherQuiet = q;
+                  try {
+                    new MutationObserver(function(){ q.mutations++; })
+                      .observe(document.documentElement || document,
+                        { subtree: true, childList: true, attributes: true, characterData: true });
+                  } catch (e) {}
+                  try {
+                    var of = window.fetch;
+                    if (typeof of === 'function') {
+                      window.fetch = function(){
+                        q.pending++;
+                        var p;
+                        try { p = of.apply(this, arguments); }
+                        catch (e) { q.pending--; throw e; }
+                        try {
+                          Promise.resolve(p).then(function(){ q.pending--; }, function(){ q.pending--; });
+                        } catch (e) { q.pending--; }
+                        return p;
+                      };
+                    }
+                  } catch (e) {}
+                  try {
+                    var send = XMLHttpRequest.prototype.send;
+                    XMLHttpRequest.prototype.send = function(){
+                      q.pending++;
+                      var x = this;
+                      var done = function(){ q.pending--; };
+                      try { x.addEventListener('loadend', done, { once: true }); } catch (e) {}
+                      try { return send.apply(this, arguments); }
+                      catch (e) { q.pending--; throw e; }
+                    };
+                  } catch (e) {}
+                }
+                return JSON.stringify({ ok: true, mutations: q.mutations, pending: q.pending,
+                                        ready: String(document.readyState || '') });
+              } catch (e) { return JSON.stringify({ ok: false, error: String(e && e.message || e) }); }
+            })()
+        """.trimIndent()
+
         fun computeScreenshotScrollPixels(
             domScrollX: Double,
             domScrollY: Double,
@@ -1574,10 +1736,12 @@ class BrowserController(
          * one to trust; the action result says the id was ignored. Null means
          * neither was supplied and the caller must reject the call.
          */
-        fun resolveElementTarget(elementId: Int?, selector: String?): ElementTarget? {
+        fun resolveElementTarget(elementId: Int?, selector: String?, text: String? = null): ElementTarget? {
             val sel = selector?.takeIf { it.isNotBlank() }
+            val txt = text?.takeIf { it.isNotBlank() }
             return when {
                 sel != null -> ElementTarget(elementId = null, selector = sel)
+                txt != null -> ElementTarget(elementId = null, selector = null, text = txt)
                 elementId != null -> ElementTarget(elementId = elementId, selector = null)
                 else -> null
             }
@@ -1591,10 +1755,20 @@ class BrowserController(
         fun buildClickJs(target: ElementTarget): String = """
             (function() {
                 ${elementLookupJs(target)}
+                const __label = (el.tagName || '').toLowerCase() +
+                    (el.innerText ? ' "' + String(el.innerText).replace(/\s+/g, ' ').trim().slice(0, 60) + '"' : '');
                 el.scrollIntoView({ behavior: 'instant', block: 'center' });
                 el.focus();
+                // Router and other plain-JS UIs listen for pointer/mouse events,
+                // not for Element.click(): dispatch the real sequence first, then
+                // the DOM click so both kinds of handler run.
+                const __mouse = { bubbles: true, cancelable: true, composed: true, view: window, button: 0, buttons: 1 };
+                try { el.dispatchEvent(new PointerEvent('pointerdown', __mouse)); } catch (e) {}
+                try { el.dispatchEvent(new MouseEvent('mousedown', __mouse)); } catch (e) {}
+                try { el.dispatchEvent(new PointerEvent('pointerup', __mouse)); } catch (e) {}
+                try { el.dispatchEvent(new MouseEvent('mouseup', __mouse)); } catch (e) {}
                 el.click();
-                return { ok: true$DISABLED_WARNING_JS };
+                return { ok: true$DISABLED_WARNING_JS, matched: __label };
             })();
         """.trimIndent()
 
@@ -1625,8 +1799,50 @@ class BrowserController(
             """.trimIndent()
         }
 
-        /** Lookup prologue: by id only when no selector was supplied. */
+        /** Lookup prologue: selector, then visible text, then id. */
         private fun elementLookupJs(target: ElementTarget): String {
+            val wantedText = target.text
+            if (target.selector == null && wantedText != null) {
+                val literal = jsJson.encodeToString(wantedText)
+                val notFound = jsJson.encodeToString(
+                    "No element on the page shows the text '$wantedText'. " +
+                        "Re-run browser_get_dom to see what the page actually shows.",
+                )
+                return """
+                    const __want = String($literal).replace(/\s+/g, ' ').trim().toLowerCase();
+                    const __norm = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase();
+                    const __nodes = Array.from(document.querySelectorAll('a,button,input,summary,label,li,td,th,div,span,p,[role=button],[role=link],[role=tab],[role=menuitem],[onclick]'));
+                    let __hit = null, __best = 1e9;
+                    for (const __c of __nodes) {
+                        const __own = __norm(__c.innerText || __c.textContent || '');
+                        const __alt = __norm(__c.getAttribute('aria-label') || __c.value || __c.title || '');
+                        if (!__own && !__alt) continue;
+                        let __rank = -1;
+                        if (__own === __want || __alt === __want) __rank = 0;
+                        else if (__own.startsWith(__want) || __alt.startsWith(__want)) __rank = 1;
+                        else if (__own.indexOf(__want) !== -1 || __alt.indexOf(__want) !== -1) __rank = 2;
+                        if (__rank < 0) continue;
+                        // Prefer the smallest node that carries the text: the
+                        // control itself, not a container holding the whole page.
+                        const __len = Math.min(__own.length || 999, __alt.length || 999);
+                        const __total = __rank * 100000 + __len;
+                        if (__total < __best) { __best = __total; __hit = __c; }
+                    }
+                    if (!__hit) return { ok: false, error: $notFound };
+                    let __el = __hit;
+                    for (let __i = 0; __i < 4; __i++) {
+                        const __tag = (__el.tagName || '').toLowerCase();
+                        const __role = (__el.getAttribute('role') || '').toLowerCase();
+                        if (__tag === 'a' || __tag === 'button' || __tag === 'input' || __tag === 'summary' ||
+                            __role === 'button' || __role === 'link' || __role === 'tab' || __role === 'menuitem' ||
+                            __el.hasAttribute('onclick')) break;
+                        const __parent = __el.parentElement;
+                        if (!__parent || __parent === document.body) break;
+                        __el = __parent;
+                    }
+                    const el = __el;
+                """.trimIndent()
+            }
             val selector = target.selector
             if (selector != null) {
                 val missing = jsJson.encodeToString(
@@ -1729,7 +1945,7 @@ class BrowserController(
                         let __v = eval($literal);
                         const __s = __stageOf(__v);
                         if (__s !== null) return __s;
-                        return JSON.stringify({ ok: true, value: __v === undefined ? null : __v });
+                        return JSON.stringify({ ok: true, value: __aetherSafe(__v) });
                     } catch (e) {
                         if (e instanceof SyntaxError) {
                             try {
@@ -1742,7 +1958,7 @@ class BrowserController(
                                 const __r = __f.call(window);
                                 const __s = __stageOf(__r);
                                 if (__s !== null) return __s;
-                                return JSON.stringify({ ok: true, value: __r === undefined ? null : __r });
+                                return JSON.stringify({ ok: true, value: __aetherSafe(__r) });
                             } catch (e2) {
                                 return JSON.stringify({ ok: false, error: String(e2 && e2.message || e2) });
                             }
@@ -1763,14 +1979,75 @@ class BrowserController(
          * "the document that held it is gone".
          */
         private val STAGE_PROMISE_FN = """
+            function __aetherSafe(v) {
+                try {
+                    if (v === undefined || v === null) return null;
+                    const t = typeof v;
+                    if (t === 'string' || t === 'number' || t === 'boolean') return v;
+                    if (t === 'function') return '[function ' + (v.name || 'anonymous') + ']';
+                    if (t === 'symbol' || t === 'bigint') return String(v);
+                    if (typeof Blob !== 'undefined' && v instanceof Blob) {
+                        return { __type: 'Blob', size: v.size, type: String(v.type || '') };
+                    }
+                    if (typeof ArrayBuffer !== 'undefined' &&
+                        (v instanceof ArrayBuffer || ArrayBuffer.isView(v))) {
+                        return { __type: 'ArrayBuffer', bytes: v.byteLength || 0 };
+                    }
+                    if (typeof Element !== 'undefined' && v instanceof Element) {
+                        return { __type: 'Element', tag: String(v.tagName || '').toLowerCase(),
+                                 html: String(v.outerHTML || '').slice(0, 4000) };
+                    }
+                    if (typeof Map !== 'undefined' && v instanceof Map) {
+                        return { __type: 'Map', entries: Array.from(v.entries()).slice(0, 100) };
+                    }
+                    if (typeof Set !== 'undefined' && v instanceof Set) {
+                        return { __type: 'Set', values: Array.from(v.values()).slice(0, 100) };
+                    }
+                    const seen = new WeakSet();
+                    return JSON.parse(JSON.stringify(v, function(k, val) {
+                        if (val && typeof val === 'object') {
+                            if (seen.has(val)) return '[circular]';
+                            seen.add(val);
+                        }
+                        if (typeof val === 'function') return '[function]';
+                        return val;
+                    }));
+                } catch (e) {
+                    try { return String(v); } catch (e2) { return '[unserializable]'; }
+                }
+            }
             function __aetherStage(v) {
+                // A fetch() result is a Response, and JSON.stringify turns it
+                // into {}: read its body instead, so `return fetch(url)` comes
+                // back with the status, headers and text (a router's CGI call).
+                if (typeof Response !== 'undefined' && v instanceof Response) {
+                    window.__aetherAsync = null;
+                    window.__aetherAsyncActive = true;
+                    Promise.resolve().then(function() { return v.text(); }).then(
+                        function(body) {
+                            let parsed = body;
+                            try { parsed = JSON.parse(body); } catch (e) {}
+                            const headers = {};
+                            try { v.headers.forEach(function(val, key) { headers[key] = val; }); } catch (e) {}
+                            window.__aetherAsync = JSON.stringify({ ok: true, value: {
+                                __type: 'Response', status: v.status, ok: v.ok, url: String(v.url || ''),
+                                headers: headers, body: __aetherSafe(parsed) } });
+                            window.__aetherAsyncActive = false;
+                        },
+                        function(pe) {
+                            window.__aetherAsync = JSON.stringify({ ok: false, error: String(pe && pe.message || pe) });
+                            window.__aetherAsyncActive = false;
+                        }
+                    );
+                    return { ok: true, value: "$PROMISE_SENTINEL" };
+                }
                 if (v !== undefined && v !== null && typeof v.then === 'function') {
                     window.__aetherAsync = null;
                     window.__aetherAsyncActive = true;
                     Promise.resolve(v).then(
                         function(pv) {
                             try {
-                                window.__aetherAsync = JSON.stringify({ ok: true, value: pv === undefined ? null : pv });
+                                window.__aetherAsync = JSON.stringify({ ok: true, value: __aetherSafe(pv) });
                             } catch (e) {
                                 window.__aetherAsync = JSON.stringify({ ok: false, error: String(e && e.message || e) });
                             }
@@ -1843,6 +2120,15 @@ class BrowserController(
                 // The page returned something non-envelope (raw expression); pass it through as the value.
                 BrowserEvalOutcome(true, decoded, null)
             }
+        }
+
+        /** Extracts the element an action matched, so the agent sees what it hit. */
+        fun parseActionMatched(raw: String): String? {
+            val decoded = decodeJsJson(raw) ?: return null
+            return runCatching {
+                val obj = jsJson.parseToJsonElement(decoded).jsonObject
+                obj["matched"]?.let { (it as? JsonPrimitive)?.contentOrNull?.takeIf { m -> m.isNotBlank() } }
+            }.getOrNull()
         }
 
         /** Extracts the error message from a {ok:false,error} action envelope, or null on success. */
