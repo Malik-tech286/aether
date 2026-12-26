@@ -169,7 +169,22 @@ data class ElementTarget(
 }
 
 /** What the page reports about its own activity: DOM mutations and requests in flight. */
-internal data class PageActivity(val mutations: Int, val pending: Int, val ready: String)
+/**
+ * One reading of how busy the page is, across every same-origin frame.
+ *
+ * [hashChanges] counts hashchange/popstate events: a hash router (a router admin
+ * page moving to #WIRELESS_CONFIG#0, an SPA switching views) changes the route
+ * without loading a new document, so a mutation count alone cannot tell a real
+ * route change from an idle page. [url] is the page's own view of where it is,
+ * which updates at commit, before WebView.url does.
+ */
+internal data class PageActivity(
+    val mutations: Int,
+    val pending: Int,
+    val ready: String,
+    val hashChanges: Int = 0,
+    val url: String = "",
+)
 
 /** Saved screenshot outcome containing workspace relative path, cache file, and size. */
 data class BrowserScreenshotResult(
@@ -686,14 +701,61 @@ class BrowserController(
      * started one.
      */
     private suspend fun awaitSettle(generationBefore: Int, urlBefore: String?): NavigationOutcome {
-        val outcome = awaitNavigation(generationBefore, urlBefore)
+        val probeBefore = readQuietProbe()
+        var outcome = awaitNavigation(generationBefore, urlBefore)
         // A JavaScript-driven page (a router's UI, an SPA) changes without any
         // navigation at all, so wait for its own DOM work and in-flight
         // requests to go quiet instead of guessing a fixed delay.
-        if (!outcome.started) awaitDomQuiet()
+        if (!outcome.started) {
+            val quiet = awaitDomQuiet()
+            // A hash router swaps the route without a navigation and sometimes
+            // without a DOM mutation either. Counting that as a page change is
+            // what stops a real route change being reported as "nothing
+            // happened" (on-device QA: a router menu click moved the page to
+            // #WIRELESS_CONFIG#0 and the tool called it a no-op).
+            if (routeChanged(probeBefore, quiet, urlBefore)) {
+                outcome = outcome.copy(started = true, settled = true)
+            }
+        }
         awaitScrollSettle()
         persistCookies()
         return outcome
+    }
+
+    /** True when the page's route moved on: a hash change, or a different document URL. */
+    private fun routeChanged(before: PageActivity?, after: PageActivity?, urlBefore: String?): Boolean {
+        if (before == null || after == null) return false
+        if (after.hashChanges > before.hashChanges) return true
+        if (after.url.isBlank()) return false
+        if (urlBefore.isNullOrBlank()) return before.url != after.url
+        return after.url != urlBefore
+    }
+
+    /**
+     * Waits until the page's own hash changes, which is how a hash router
+     * announces that it moved to another view. Bounded, because a router that
+     * refuses the route must not hang the action.
+     */
+    private suspend fun awaitRouteChange(before: PageActivity?, maxMs: Long = 3_000) {
+        var waited = 0L
+        while (waited < maxMs) {
+            val now = readQuietProbe()
+            if (before != null && now != null && now.hashChanges > before.hashChanges) return
+            delay(POLL_MS)
+            waited += POLL_MS
+        }
+    }
+
+    /**
+     * True when [target] addresses the document already on screen and only its
+     * fragment differs, which is a route change inside one document rather than
+     * a navigation.
+     */
+    private fun isFragmentOnlyChange(before: String?, target: String): Boolean {
+        if (before.isNullOrBlank() || target.isBlank()) return false
+        if (before == target) return false
+        if (target.indexOf('#') < 0) return false
+        return before.substringBefore('#') == target.substringBefore('#')
     }
 
     /**
@@ -714,6 +776,8 @@ class BrowserController(
                     mutations = obj["mutations"]?.jsonPrimitive?.intOrNull ?: 0,
                     pending = obj["pending"]?.jsonPrimitive?.intOrNull ?: 0,
                     ready = obj["ready"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    hashChanges = obj["hashChanges"]?.jsonPrimitive?.intOrNull ?: 0,
+                    url = obj["url"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 )
             }
         }.getOrNull()
@@ -793,6 +857,28 @@ class BrowserController(
             // the new document look like the one we started on.
             val before = committedPageUrl()
             clearDownloadReport()
+            val effective = localUrl ?: LocalPortProbe.normalizeLocalUrl(target)
+            // A hash router moves between views inside one document. Loading the
+            // same URL with only a different fragment is a no-op in some WebViews
+            // and a full reload in others; setting the fragment from the page is
+            // the one form every WebView treats as the route change it is.
+            if (isFragmentOnlyChange(before, effective)) {
+                val probeBefore = readQuietProbe()
+                evalRaw(
+                    "try { window.location.hash = " +
+                        jsJson.encodeToString(effective.substringAfter('#', "")) +
+                        "; } catch (e) {}",
+                )
+                awaitRouteChange(probeBefore)
+                awaitDomQuiet(3_000)
+                awaitScrollSettle()
+                persistCookies()
+                val routeState = extractState()
+                return routeState.copy(
+                    notices = routeState.notices +
+                        ("moved within the page to #" + effective.substringAfter('#', "")),
+                )
+            }
             val generationBefore = loadTracker.currentGeneration
             withContext(Dispatchers.Main) {
                 val wv = getOrCreateWebView()
@@ -800,7 +886,7 @@ class BrowserController(
                     wv.loadUrl(localUrl)
                 } else {
                     baseUrlPath = null
-                    wv.loadUrl(LocalPortProbe.normalizeLocalUrl(target))
+                    wv.loadUrl(effective)
                 }
             }
             val outcome = awaitNavigation(generationBefore, before, detectMs = 2_500, finishMs = NAVIGATE_TIMEOUT_MS)
@@ -859,12 +945,30 @@ class BrowserController(
      * Throws when the element is missing so the agent knows nothing happened.
      * A supplied selector wins over a supplied id (see [resolveElementTarget]).
      */
-    suspend fun click(elementId: Int? = null, selector: String? = null, text: String? = null): BrowserState {
-        val target = resolveElementTarget(elementId, selector, text)
-            ?: throw IllegalArgumentException("Provide an element id, a CSS selector, or the visible text of the control.")
-        val detail = target.selector?.take(80) ?: target.text?.take(60)?.let { "text=$it" } ?: "#${target.elementId}"
+    suspend fun click(
+        elementId: Int? = null,
+        selector: String? = null,
+        text: String? = null,
+        jsSnippet: String? = null,
+    ): BrowserState {
+        val snippet = jsSnippet?.takeIf { it.isNotBlank() }
+        val target = if (snippet != null) {
+            // The snippet finds (or clicks) the element itself, so no lookup target.
+            ElementTarget(elementId = null, selector = null)
+        } else {
+            resolveElementTarget(elementId, selector, text)
+                ?: throw IllegalArgumentException(
+                    "Provide an element id, a CSS selector, the visible text of the control, or a js snippet.",
+                )
+        }
+        val detail = when {
+            snippet != null -> "js=" + snippet.replace('\n', ' ').take(60)
+            !target.selector.isNullOrBlank() -> target.selector.orEmpty().take(80)
+            !target.text.isNullOrBlank() -> "text=" + target.text.orEmpty().take(60)
+            else -> "#" + target.elementId
+        }
         track("click", detail)
-        val js = buildClickJs(target)
+        val js = if (snippet != null) buildJsClickJs(snippet) else buildClickJs(target)
 
         // Read where the page is BEFORE the click: a click that navigates must
         // be waited out, and a click that does not must not be.
@@ -897,13 +1001,26 @@ class BrowserController(
                     )
                 }
             }
-            return state.withLoadNote(outcome)
+            return state.withLoadNote(outcome).withRouteNote(before)
         } catch (e: IllegalStateException) {
             throw e
         } catch (e: Exception) {
             track("click", detail, ok = false)
             throw e
         }
+    }
+
+    /**
+     * Says where a hash router moved to. The URL in the state already shows the
+     * new route; this names the change so a route-only move is not mistaken for
+     * a page that never changed.
+     */
+    private fun BrowserState.withRouteNote(before: String?): BrowserState {
+        if (before.isNullOrBlank() || before == url) return this
+        if (before.substringBefore('#') != url.substringBefore('#')) return this
+        val route = url.substringAfter('#', "")
+        if (route.isBlank()) return this
+        return copy(notices = notices + "hash route changed to #$route")
     }
 
     /**
@@ -1586,6 +1703,17 @@ class BrowserController(
     /**
      * Extracts interactive elements, DOM summary, page title, and URL.
      */
+    /**
+     * Compact read of the page for the agent: the controls it can act on, with
+     * their names, values and state, instead of the full DOM index or a
+     * hand-written eval for every site. Read-only.
+     */
+    suspend fun pageSummary(): String {
+        track("page", "summary")
+        val raw = evalRaw(BrowserPageSummary.SCRIPT)
+        return (decodeJsJson(raw) ?: raw).trim()
+    }
+
     suspend fun extractState(): BrowserState {
         val rawJson = evalRaw(DOM_INDEXING_SCRIPT)
         return runCatching {
@@ -1672,13 +1800,8 @@ class BrowserController(
               try {
                 var q = window.__aetherQuiet;
                 if (!q) {
-                  q = { mutations: 0, pending: 0 };
+                  q = { mutations: 0, pending: 0, hashChanges: 0 };
                   window.__aetherQuiet = q;
-                  try {
-                    new MutationObserver(function(){ q.mutations++; })
-                      .observe(document.documentElement || document,
-                        { subtree: true, childList: true, attributes: true, characterData: true });
-                  } catch (e) {}
                   try {
                     var of = window.fetch;
                     if (typeof of === 'function') {
@@ -1705,8 +1828,37 @@ class BrowserController(
                       catch (e) { q.pending--; throw e; }
                     };
                   } catch (e) {}
+                  // A hash router (a router admin page, an SPA) changes the route
+                  // with no navigation and sometimes with no DOM mutation.
+                  try { window.addEventListener('hashchange', function(){ q.hashChanges++; }); } catch (e) {}
+                  try { window.addEventListener('popstate', function(){ q.hashChanges++; }); } catch (e) {}
                 }
+                if (typeof q.walk !== 'function') {
+                  // Every same-origin document is observed, not only the top one:
+                  // a page that renders its menu inside a frame would otherwise
+                  // look idle while the frame rebuilds itself.
+                  q.watch = function(doc){
+                    try {
+                      if (!doc || doc.__aetherWatched) return;
+                      doc.__aetherWatched = true;
+                      new MutationObserver(function(){ q.mutations++; })
+                        .observe(doc.documentElement || doc,
+                          { subtree: true, childList: true, attributes: true, characterData: true });
+                    } catch (e) {}
+                  };
+                  q.walk = function(win, depth){
+                    try {
+                      q.watch(win.document);
+                      var fs = win.frames || [];
+                      for (var i = 0; i < fs.length && depth < 4; i++) {
+                        try { q.walk(fs[i], depth + 1); } catch (e) {}
+                      }
+                    } catch (e) {}
+                  };
+                }
+                q.walk(window, 0);
                 return JSON.stringify({ ok: true, mutations: q.mutations, pending: q.pending,
+                                        hashChanges: q.hashChanges, url: String(window.location.href || ''),
                                         ready: String(document.readyState || '') });
               } catch (e) { return JSON.stringify({ ok: false, error: String(e && e.message || e) }); }
             })()
@@ -1773,6 +1925,46 @@ class BrowserController(
         """.trimIndent()
 
         /**
+         * Page script for a click driven by the caller's own JavaScript.
+         *
+         * The snippet runs first and may do anything the page needs: find an
+         * element by whatever rule the page really uses, open a collapsed menu,
+         * or dispatch the site's own handler. What it returns decides the rest:
+         * an Element is clicked with the full pointer/mouse/click sequence, a
+         * string is treated as a CSS selector for the element to click, and
+         * anything else (a snippet that clicked by itself) is left alone. That
+         * covers the pages no generic text or selector lookup can address,
+         * without the agent having to hand-write the event sequence.
+         */
+        fun buildJsClickJs(snippet: String): String = """
+            (function() {
+                let __result = null;
+                try {
+                    __result = (function(){ $snippet })();
+                } catch (e) {
+                    return { ok: false, error: 'the js snippet threw: ' + String(e && e.message || e) };
+                }
+                let el = null;
+                if (__result && __result.nodeType === 1) el = __result;
+                else if (typeof __result === 'string' && __result.trim()) {
+                    try { el = document.querySelector(__result.trim()); } catch (e) { el = null; }
+                }
+                if (!el) return { ok: true, matched: '(the js snippet ran; it clicked by itself)' };
+                const __label = (el.tagName || '').toLowerCase() +
+                    (el.innerText ? ' "' + String(el.innerText).replace(/\s+/g, ' ').trim().slice(0, 60) + '"' : '');
+                el.scrollIntoView({ behavior: 'instant', block: 'center' });
+                el.focus();
+                const __mouse = { bubbles: true, cancelable: true, composed: true, view: window, button: 0, buttons: 1 };
+                try { el.dispatchEvent(new PointerEvent('pointerdown', __mouse)); } catch (e) {}
+                try { el.dispatchEvent(new MouseEvent('mousedown', __mouse)); } catch (e) {}
+                try { el.dispatchEvent(new PointerEvent('pointerup', __mouse)); } catch (e) {}
+                try { el.dispatchEvent(new MouseEvent('mouseup', __mouse)); } catch (e) {}
+                el.click();
+                return { ok: true$DISABLED_WARNING_JS, matched: __label };
+            })();
+        """.trimIndent()
+
+        /**
          * Page script that types [text] into the target. Pure for the same
          * reason as [buildClickJs].
          */
@@ -1811,22 +2003,72 @@ class BrowserController(
                 return """
                     const __want = String($literal).replace(/\s+/g, ' ').trim().toLowerCase();
                     const __norm = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase();
-                    const __nodes = Array.from(document.querySelectorAll('a,button,input,summary,label,li,td,th,div,span,p,[role=button],[role=link],[role=tab],[role=menuitem],[onclick]'));
-                    let __hit = null, __best = 1e9;
-                    for (const __c of __nodes) {
-                        const __own = __norm(__c.innerText || __c.textContent || '');
-                        const __alt = __norm(__c.getAttribute('aria-label') || __c.value || __c.title || '');
-                        if (!__own && !__alt) continue;
+                    // Every same-origin document, frames included: a router UI that
+                    // renders its menu inside a frame is invisible to a top-document
+                    // query, which is how a real menu item came back "not found".
+                    const __docs = (function(){
+                      const out = [];
+                      const walk = function(win, depth){
+                        try {
+                          if (!win.document || depth > 4) return;
+                          out.push(win.document);
+                          const frames = win.frames || [];
+                          for (let i = 0; i < frames.length; i++) {
+                            try { walk(frames[i], depth + 1); } catch (e) {}
+                          }
+                        } catch (e) {}
+                      };
+                      walk(window, 0);
+                      return out;
+                    })();
+                    const __visible = function(node){
+                      try {
+                        const rect = node.getBoundingClientRect();
+                        const view = node.ownerDocument.defaultView;
+                        const style = view.getComputedStyle(node);
+                        return style.display !== 'none' && style.visibility !== 'hidden' &&
+                          (rect.width > 0 || rect.height > 0);
+                      } catch (e) { return false; }
+                    };
+                    const __textOf = function(node){
+                      return __norm(node.innerText || node.textContent || '');
+                    };
+                    const __altOf = function(node){
+                      if (!node.getAttribute) return '';
+                      return __norm(node.getAttribute('aria-label') || node.getAttribute('title') ||
+                        node.getAttribute('value') || node.getAttribute('placeholder') ||
+                        node.getAttribute('alt') || '');
+                    };
+                    let __hit = null, __best = Infinity;
+                    const __scan = function(nodes){
+                      for (const __c of nodes) {
+                        const __own = __textOf(__c);
+                        const __other = __altOf(__c);
+                        if (!__own && !__other) continue;
                         let __rank = -1;
-                        if (__own === __want || __alt === __want) __rank = 0;
-                        else if (__own.startsWith(__want) || __alt.startsWith(__want)) __rank = 1;
-                        else if (__own.indexOf(__want) !== -1 || __alt.indexOf(__want) !== -1) __rank = 2;
+                        if (__own === __want || __other === __want) __rank = 0;
+                        else if (__own.startsWith(__want) || __other.startsWith(__want)) __rank = 1;
+                        else if (__own.indexOf(__want) !== -1 || __other.indexOf(__want) !== -1) __rank = 2;
                         if (__rank < 0) continue;
-                        // Prefer the smallest node that carries the text: the
-                        // control itself, not a container holding the whole page.
-                        const __len = Math.min(__own.length || 999, __alt.length || 999);
-                        const __total = __rank * 100000 + __len;
+                        // Closest match first, then a visible control, then the
+                        // smallest node carrying the text: the control itself, not
+                        // the container that holds half the page.
+                        const __len = Math.min(__own.length || 9999, __other.length || 9999);
+                        const __total = __rank * 10000000 + (__visible(__c) ? 0 : 1000000) + __len;
                         if (__total < __best) { __best = __total; __hit = __c; }
+                      }
+                    };
+                    const __controlSelector = 'a,button,input,select,textarea,summary,label,li,td,th,div,span,p,img,[role],[onclick],[tabindex]';
+                    for (const __d of __docs) {
+                      if (__hit && __best < 1000000) break;
+                      try { __scan(__d.querySelectorAll(__controlSelector)); } catch (e) {}
+                    }
+                    if (!__hit) {
+                      // Last resort: a custom element that carries the text but
+                      // matches none of the usual control selectors.
+                      for (const __d of __docs) {
+                        try { __scan(Array.from(__d.querySelectorAll('*')).slice(0, 8000)); } catch (e) {}
+                      }
                     }
                     if (!__hit) return { ok: false, error: $notFound };
                     let __el = __hit;
@@ -1837,7 +2079,7 @@ class BrowserController(
                             __role === 'button' || __role === 'link' || __role === 'tab' || __role === 'menuitem' ||
                             __el.hasAttribute('onclick')) break;
                         const __parent = __el.parentElement;
-                        if (!__parent || __parent === document.body) break;
+                        if (!__parent || __parent === __el.ownerDocument.body) break;
                         __el = __parent;
                     }
                     const el = __el;

@@ -101,6 +101,8 @@ internal fun AgentBehaviorSection(
     onAutoCompact: (Int) -> Unit = {},
     /** Blank restores the built-in resume prompt. */
     onResumePrompt: (String) -> Unit = {},
+    /** The persona text sent with every chat; an empty string turns it off. */
+    onPersona: (String) -> Unit = {},
     onAgentSettingsAccess: (AgentSettingsAccess) -> Unit = {},
     onStallTimeout: (Int) -> Unit = {},
     onStreamFileWrites: (Boolean) -> Unit = {},
@@ -114,6 +116,8 @@ internal fun AgentBehaviorSection(
     var autoCompactText by rememberSaveable { mutableStateOf("") }
     var autoCompactError by rememberSaveable { mutableStateOf(false) }
     var editResumePrompt by rememberSaveable { mutableStateOf(false) }
+    var editPersona by rememberSaveable { mutableStateOf(false) }
+    var personaDraft by rememberSaveable { mutableStateOf("") }
     var editStallTimeout by rememberSaveable { mutableStateOf(false) }
     var pickerName by rememberSaveable { mutableStateOf<String?>(null) }
     val picker = pickerName?.let(BehaviorPicker::valueOf)
@@ -222,6 +226,25 @@ internal fun AgentBehaviorSection(
                 )
             }
         }
+        BehaviorGroup(stringResource(R.string.persona_group), Icons.Rounded.ChatBubbleOutline) {
+            SettingsAnchor(R.string.persona_title) {
+                BehaviorValueRow(
+                    title = stringResource(R.string.persona_title),
+                    value = stringResource(
+                        when {
+                            settings.personaPrompt.isBlank() -> R.string.persona_value_off
+                            settings.personaPrompt == com.aether.app.data.DEFAULT_PERSONA_PROMPT -> R.string.persona_value_default
+                            else -> R.string.persona_value_custom
+                        },
+                    ),
+                    description = stringResource(R.string.persona_summary),
+                    onClick = {
+                        personaDraft = settings.personaPrompt
+                        editPersona = true
+                    },
+                )
+            }
+        }
         BehaviorGroup(stringResource(R.string.steering_group), Icons.AutoMirrored.Rounded.Send) {
             SettingsAnchor(R.string.settings_anchor_steering) {
                 BehaviorValueRow(
@@ -283,6 +306,48 @@ internal fun AgentBehaviorSection(
                 )
             }
         }
+    }
+
+    if (editPersona) {
+        AlertDialog(
+            onDismissRequest = { editPersona = false },
+            title = { Text(stringResource(R.string.persona_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.persona_detail))
+                    OutlinedTextField(
+                        value = personaDraft,
+                        onValueChange = {
+                            if (it.length <= com.aether.app.data.MAX_PERSONA_PROMPT_CHARS) personaDraft = it
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                        label = { Text(stringResource(R.string.persona_field_label)) },
+                        singleLine = false,
+                    )
+                    Text(
+                        stringResource(R.string.persona_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onPersona(personaDraft)
+                    editPersona = false
+                }) { Text(stringResource(R.string.settings_action_save)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        personaDraft = com.aether.app.data.DEFAULT_PERSONA_PROMPT
+                    }) { Text(stringResource(R.string.persona_reset)) }
+                    TextButton(onClick = { editPersona = false }) {
+                        Text(stringResource(R.string.settings_action_cancel))
+                    }
+                }
+            },
+        )
     }
 
     if (editResumePrompt) {

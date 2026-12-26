@@ -108,19 +108,24 @@ class BrowserClickTool(
     override val name = "browser_click"
     override val description =
         "Click an interactive element on the current browser page by its numeric id (from browser_navigate or " +
-            "browser_get_dom), a CSS selector, or the visible text it shows. Supply only one: selector wins over " +
-            "text, and both win over id (an id is only valid for the page state it was indexed from). Text matching " +
-            "ignores case and extra spaces, prefers the smallest element carrying the text, and climbs to the " +
-            "clickable ancestor, which is what makes it work on JavaScript UIs whose controls are plain divs and " +
-            "spans (a router admin page, for example). Dispatches pointer, mouse and DOM click events, so handlers " +
-            "bound to any of them run. Scrolls the element into view, waits for the page's own DOM work and " +
-            "requests to go quiet, then returns the updated page state plus the element it clicked. When the page " +
-            "did not change at all, the result says so instead of reporting a silent success."
+            "browser_get_dom), a CSS selector, the visible text it shows, or a JavaScript snippet. Supply only " +
+            "one: js wins over selector, which wins over text, and all of them win over id (an id is only valid " +
+            "for the page state it was indexed from). Text matching ignores case and extra spaces, accepts a " +
+            "label that contains the text rather than equal to it, searches the page and its same-origin frames, " +
+            "prefers a visible element and then the smallest one carrying the text, and climbs to the clickable " +
+            "ancestor, which is what makes it work on JavaScript UIs whose controls are plain divs and spans (a " +
+            "router admin page, for example). The js snippet runs in the page and returns the element to click, " +
+            "a CSS selector string, or nothing when it clicked by itself. Dispatches pointer, mouse and DOM click " +
+            "events, so handlers bound to any of them run. Scrolls the element into view, waits for the page to " +
+            "really change (a new document, a hash route change, or the page's own DOM work and requests going " +
+            "quiet), and returns the resulting URL and page state plus the element it clicked. When the page did " +
+            "not change at all, the result says so instead of reporting a silent success."
     override val parametersSchema = Schema.obj(
         mapOf(
-            "id" to Schema.integer("The numeric element id from previous DOM indexing (e.g. 3). Ignored when 'selector' or 'text' is supplied."),
+            "id" to Schema.integer("The numeric element id from previous DOM indexing (e.g. 3). Ignored when 'selector', 'text' or 'js' is supplied."),
             "selector" to Schema.string("Optional CSS selector (e.g. '#submit-btn', 'button.primary'). Takes precedence over 'id' and 'text'."),
-            "text" to Schema.string("Optional visible text of the control (e.g. 'Network', 'Login', 'Save'). Case and whitespace are ignored."),
+            "text" to Schema.string("Optional visible text of the control (e.g. 'Network', 'Login', 'Save'). Case and whitespace are ignored, and the element's text may contain it."),
+            "js" to Schema.string("Optional JavaScript that finds the element: return the element, return a CSS selector string, or click it yourself and return nothing. Use it when the page needs its own handler or a lookup no selector or text can express."),
         ),
     )
     override val isReadOnly = false
@@ -129,13 +134,14 @@ class BrowserClickTool(
         val id = args["id"]?.jsonPrimitive?.intOrNull
         val selector = args["selector"]?.jsonPrimitive?.content
         val text = args["text"]?.jsonPrimitive?.content
+        val js = args["js"]?.jsonPrimitive?.content
 
-        if (id == null && selector.isNullOrBlank() && text.isNullOrBlank()) {
-            throw ToolFailure("Provide 'id' (integer), 'selector' (string) or 'text' (visible label) to click an element.")
+        if (id == null && selector.isNullOrBlank() && text.isNullOrBlank() && js.isNullOrBlank()) {
+            throw ToolFailure("Provide 'id' (integer), 'selector' (string), 'text' (visible label) or 'js' (snippet) to click an element.")
         }
 
         return try {
-            val state = controller.click(elementId = id, selector = selector, text = text)
+            val state = controller.click(elementId = id, selector = selector, text = text, jsSnippet = js)
             ToolResult(true, formatBrowserState(state))
         } catch (e: Exception) {
             ToolResult(false, "Failed to click element: ${e.message}")
@@ -235,6 +241,32 @@ class BrowserGetDomTool(
             ToolResult(true, formatBrowserState(state))
         } catch (e: Exception) {
             ToolResult(false, "Failed to extract DOM state: ${e.message}")
+        }
+    }
+}
+
+/**
+ * Compact read of the current page: what the agent can act on, without the
+ * full DOM index and without hand-written eval.
+ */
+class BrowserPageTool(
+    private val controller: BrowserController,
+) : Tool {
+    override val name = "browser_page"
+    override val description =
+        "Read the current page cheaply and completely: the title, URL and hash route, then the forms, inputs, " +
+            "selects, buttons and links the page shows, each with its name, current value and state (checked, " +
+            "selected option, disabled, hidden), read across the page and its same-origin frames. Passwords are " +
+            "never included. Use it before deciding what to click or type instead of writing browser_eval for " +
+            "each page. Nothing is clicked, typed or changed."
+    override val parametersSchema = Schema.obj(emptyMap())
+    override val isReadOnly = true
+
+    override suspend fun execute(args: JsonObject, ctx: ToolContext): ToolResult {
+        return try {
+            ToolResult(true, controller.pageSummary())
+        } catch (e: Exception) {
+            ToolResult(false, "Failed to read the page: ${e.message}")
         }
     }
 }

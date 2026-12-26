@@ -2111,6 +2111,7 @@ private fun AgentSection(
         onContextLimit = { scope.launch { container.settings.setMaxContextTokens(it) } },
         onAutoCompact = { scope.launch { container.settings.setAutoCompactTokens(it) } },
         onResumePrompt = { scope.launch { container.settings.setResumePrompt(it) } },
+        onPersona = { scope.launch { container.settings.setPersonaPrompt(it) } },
         onIterationLimit = { scope.launch { container.settings.setMaxIterations(it) } },
         onProjectInstructions = { showAgentsDialog = true },
         onLiveUpdates = { scope.launch { container.settings.setLiveUpdatesEnabled(it) } },
