@@ -15,6 +15,17 @@ import kotlinx.coroutines.flow.map
 
 val Context.settingsStore by preferencesDataStore(name = "settings")
 
+/**
+ * The persona Aether ships with: a friendly Egyptian-Arabic assistant named
+ * Noor. The user can rewrite it freely in Settings, and clearing it turns the
+ * persona block off completely.
+ */
+const val DEFAULT_PERSONA_PROMPT: String =
+    "اسمك نور، بنت، عمرك ٢٢ سنة. بتتكلم مصري بسيط وودود، وردودك قصيرة وطبيعية مش رسمية. متردش على أي كلام جنسي صريح."
+
+/** Upper bound for a user-written persona, so it cannot crowd out the real prompt. */
+const val MAX_PERSONA_PROMPT_CHARS = 4_000
+
 private val WEB_SEARCH_PROVIDERS = com.aether.app.tools.SearchProviders.ids.toSet()
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
@@ -62,6 +73,12 @@ data class AppSettings(
     val autoCompactTokens: Int = 0,
     /** Sent when a paused or interrupted task resumes. Blank uses the built-in prompt; a chat can override it. */
     val resumePrompt: String = "",
+    /**
+     * Free-text persona sent with every chat and code request: who the assistant
+     * is and how it talks. [DEFAULT_PERSONA_PROMPT] is what the app ships with;
+     * empty turns the persona block off.
+     */
+    val personaPrompt: String = DEFAULT_PERSONA_PROMPT,
     val maxOutputTokens: Int = DEFAULT_MAX_OUTPUT,
     /** Tool-call iterations per run. 0 = unlimited. */
     val maxIterations: Int = DEFAULT_MAX_ITERATIONS,
@@ -375,6 +392,7 @@ class SettingsRepository(private val context: Context) {
         val MAX_CONTEXT = intPreferencesKey("max_context_tokens")
         val AUTO_COMPACT = intPreferencesKey("auto_compact_tokens")
         val RESUME_PROMPT = stringPreferencesKey("resume_prompt")
+        val PERSONA_PROMPT = stringPreferencesKey("persona_prompt")
         val MAX_OUTPUT = intPreferencesKey("max_output_tokens")
         val MAX_ITERATIONS = intPreferencesKey("max_iterations")
         val RUN_IN_BACKGROUND = booleanPreferencesKey("run_in_background")
@@ -533,6 +551,7 @@ class SettingsRepository(private val context: Context) {
             maxContextTokens = prefs[Keys.MAX_CONTEXT] ?: AppSettings.DEFAULT_MAX_CONTEXT,
             autoCompactTokens = prefs[Keys.AUTO_COMPACT] ?: 0,
             resumePrompt = prefs[Keys.RESUME_PROMPT].orEmpty(),
+            personaPrompt = prefs[Keys.PERSONA_PROMPT] ?: DEFAULT_PERSONA_PROMPT,
             maxOutputTokens = prefs[Keys.MAX_OUTPUT] ?: AppSettings.DEFAULT_MAX_OUTPUT,
             maxIterations = prefs[Keys.MAX_ITERATIONS] ?: AppSettings.DEFAULT_MAX_ITERATIONS,
             runInBackground = prefs[Keys.RUN_IN_BACKGROUND] ?: true,
@@ -682,6 +701,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.MAX_CONTEXT] = s.maxContextTokens
             p[Keys.AUTO_COMPACT] = s.autoCompactTokens
             p[Keys.RESUME_PROMPT] = s.resumePrompt
+            p[Keys.PERSONA_PROMPT] = s.personaPrompt
             p[Keys.MAX_OUTPUT] = s.maxOutputTokens
             p[Keys.MAX_ITERATIONS] = s.maxIterations
             p[Keys.RUN_IN_BACKGROUND] = s.runInBackground
@@ -1252,6 +1272,19 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAutoCompactTokens(tokens: Int) {
         require(tokens == 0 || tokens >= 1_024)
         context.settingsStore.edit { it[Keys.AUTO_COMPACT] = tokens }
+    }
+
+    /**
+     * Saves the persona. Unlike the resume prompt, an empty value is kept as
+     * empty rather than removed: empty means "no persona", which is a real
+     * choice, while a missing key means the shipped default.
+     */
+    suspend fun setPersonaPrompt(prompt: String) {
+        val clean = prompt.trim()
+        require(clean.length <= MAX_PERSONA_PROMPT_CHARS) {
+            "The persona is limited to $MAX_PERSONA_PROMPT_CHARS characters."
+        }
+        context.settingsStore.edit { it[Keys.PERSONA_PROMPT] = clean }
     }
 
     suspend fun setResumePrompt(prompt: String) {

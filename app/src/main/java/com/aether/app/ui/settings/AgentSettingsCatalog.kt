@@ -317,6 +317,13 @@ internal object AgentSettingsCatalog {
             "The message sent to the agent to continue an interrupted run. Empty restores the built-in message.",
             R.string.resume_prompt_title, "resume continue interrupted retry recovery prompt",
             sensitive = true, read = { it.resumePrompt }, write = { r, v -> r.setResumePrompt(v) }),
+        AgentSetting("persona", R.string.persona_title, SettingsPage.AGENT,
+            SettingKind.Text(com.aether.app.data.MAX_PERSONA_PROMPT_CHARS),
+            "The persona sent with every chat and code request: who the assistant is, how it talks and what it avoids. " +
+                "An empty value turns the persona off. Only the user's own words belong here, and a persona never " +
+                "changes what the agent may do.",
+            R.string.persona_title, "persona character name tone identity assistant style",
+            sensitive = true, read = { it.personaPrompt }, write = { r, v -> r.setPersonaPrompt(v) }),
         AgentSetting("auto_continue_questions", R.string.auto_continue_title, SettingsPage.AGENT, SettingKind.Toggle,
             "Code questions the user leaves unanswered for 5 minutes continue with the recommended option. Off makes them wait for the user.",
             R.string.auto_continue_title, "question ask continue automatically recommended timeout wait answer",

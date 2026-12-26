@@ -203,6 +203,7 @@ class ToolRegistry(private val tools: List<Tool>) {
                         BrowserScrollTool(browserController),
                         BrowserEvalTool(browserController),
                         BrowserGetDomTool(browserController),
+                        BrowserPageTool(browserController),
                         BrowserGetLogsTool(browserController),
                         BrowserScreenshotTool(browserController),
                         BrowserWaitForTool(browserController),

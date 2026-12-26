@@ -82,16 +82,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Aether-TV-router-speed.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/Aether-TV-browser.apk
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          "$tools/apksigner" verify --min-sdk-version 26 --verbose --print-certs dist/Aether-TV-router-speed.apk | tee signature.txt
+          "$tools/apksigner" verify --min-sdk-version 26 --verbose --print-certs dist/Aether-TV-browser.apk | tee signature.txt
           if [ -n "${KEYSTORE_B64:-}" ]; then
             grep -F "Aether TV build" signature.txt >/dev/null \
               || { echo "::error::the APK is not signed with the stable Aether TV key"; exit 1; }
             echo "signed with the stable Aether TV key"
           fi
-          "$tools/aapt" dump badging dist/Aether-TV-router-speed.apk | head -5
-          unzip -l dist/Aether-TV-router-speed.apk | grep -E "lib/[^/]+/lib" | head -10
+          "$tools/aapt" dump badging dist/Aether-TV-browser.apk | head -5
+          unzip -l dist/Aether-TV-browser.apk | grep -E "lib/[^/]+/lib" | head -10
           ls -lh dist/
 
       - name: Publish the release asset
@@ -99,13 +99,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG=tv-1
+          TAG=tv-2
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/Aether-TV-router-speed.apk --clobber
+            gh release upload "$TAG" dist/Aether-TV-browser.apk --clobber
           else
-            gh release create "$TAG" dist/Aether-TV-router-speed.apk \
-              --title "Aether TV build: speed test + router browser" \
-              --notes-file FORK-ROUTER-SPEED.md
+            gh release create "$TAG" dist/Aether-TV-browser.apk \
+              --title "Aether TV build 2: browser tool that works on any page, plus persona" \
+              --notes "Signed with the same Aether TV key as the previous build, so it installs over it. Browser: click by text matches part of a label and looks inside frames, click by a js snippet, waits for a real page change and reports the new URL, hash routes count as navigation, browser_page gives a compact read of forms/inputs/selects/buttons/links, and cookies persist between calls. Persona: Settings -> Agent -> Persona, free text sent with every chat and code request, default is a friendly Egyptian-Arabic assistant, with a reset button."
           fi
 
       - name: Upload build artifact

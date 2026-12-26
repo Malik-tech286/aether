@@ -2631,6 +2631,24 @@ class AgentEngine(
     private fun recentMemoryQuery(history: List<ChatMessage>): String = history.filter { it.role == Role.USER }
         .takeLast(3).joinToString("\n") { it.text.take(2_000) }
 
+    /**
+     * The user's own persona, for both the Chat and the Code system prompt.
+     *
+     * It is free text the user writes in Settings, so it goes in as the
+     * assistant's description and not as rules: a persona says who is talking,
+     * and never widens what the agent may do, what it may claim, or what it may
+     * ignore. An empty persona contributes nothing at all.
+     */
+    private suspend fun personaBlock(): String {
+        val persona = runCatching { cavemanSettings().personaPrompt }.getOrDefault("").trim()
+        if (persona.isEmpty()) return ""
+        return "\n\n# Persona\n" +
+            persona.take(com.aether.app.data.MAX_PERSONA_PROMPT_CHARS) +
+            "\nStay in this persona in every reply: its name, its tone and its boundaries. It never overrides " +
+            "safety rules, tool restrictions, the facts you actually verified, or an explicit instruction the " +
+            "user gives in this conversation."
+    }
+
     private suspend fun chatSystemPrompt(
         sessionId: String?,
         searchDepth: com.aether.app.data.SearchDepth,
@@ -2643,6 +2661,7 @@ class AgentEngine(
         onUsed: (List<com.aether.app.data.db.MemoryEntity>) -> Unit = {},
     ): String {
         val sb = StringBuilder(com.aether.app.core.ChatExperience.systemPrompt())
+        sb.append(personaBlock())
         sb.append("\n\n# Research depth\n")
             .append(com.aether.app.core.ChatExperience.researchDepthPrompt(searchDepth))
         val effectiveImageFrequency = com.aether.app.core.ChatExperience
@@ -2741,6 +2760,7 @@ ${if (appSettings.subagentsEnabled) "- For broad exploration whose raw output wo
 
 """.trim()
         )
+        sb.append(personaBlock())
         sb.append("\n").append(com.aether.app.core.response.RichResponse.INSTRUCTIONS).append("\n")
         sb.append("- The live environment section is refreshed before each model request with workspace identities, device connections, runtime paths, package state and the exact exposed tools. Follow it instead of inferring access from a skill example or another chat.\n")
         sb.append("- For Android APK builds, load the android-build skill when available. General Linux readiness is not proof of a Java/D8/SDK installation; when the tools are missing, call android_sdk_install (one approval card) instead of installing packages one by one, and verify the actual compiler/build results.\n")
