@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="engineering_lab_title">Aether Engineering Lab</string>
+    <string name="engineering_lab_short">Aether Lab</string>
+    <string name="engineering_lab_intro">Six engineering systems that run on the project you have open, on this device. Nothing is uploaded.</string>
+    <string name="engineering_lab_no_workspace">Open a project or workspace first, then come back here.</string>
+    <string name="engineering_lab_status_ready">Ready</string>
+    <string name="engineering_lab_status_pending">Not yet</string>
+    <string name="engineering_lab_not_ready">This system is not implemented yet.</string>
+    <string name="engineering_lab_scan">Scan project</string>
+    <string name="engineering_lab_scanning">Scanning… %1$d files</string>
+    <string name="engineering_lab_security_hint">Run a scan to check this project for committed secrets, manifest exposure, dangerous permissions, WebView settings and TLS problems. Findings include the file and line, and every credential is masked.</string>
+    <string name="engineering_lab_search">Search findings</string>
+    <string name="engineering_lab_result_line">%1$d files scanned · %2$d ms · %3$d shown</string>
+    <string name="engineering_lab_no_findings">No findings match this filter.</string>
+</resources>

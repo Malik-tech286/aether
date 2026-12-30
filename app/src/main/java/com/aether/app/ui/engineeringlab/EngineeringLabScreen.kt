@@ -1,0 +1,512 @@
+package com.aether.app.ui.engineeringlab
+
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.RocketLaunch
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aether.app.AppContainer
+import com.aether.app.R
+import com.aether.app.engineeringlab.security.Confidence
+import com.aether.app.engineeringlab.security.Finding
+import com.aether.app.engineeringlab.security.ReportFormat
+import com.aether.app.engineeringlab.security.ScanReport
+import com.aether.app.engineeringlab.security.Severity
+import com.aether.app.ui.common.AppHeader
+import com.aether.app.ui.common.Button
+import com.aether.app.ui.common.OutlinedButton
+import com.aether.app.ui.theme.AetherMono
+import kotlinx.coroutines.launch
+
+/** One row on the Engineering Lab dashboard. [enabled] is false until that system is implemented. */
+private data class LabSystem(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val enabled: Boolean,
+)
+
+private val systems = listOf(
+    LabSystem(
+        id = "security",
+        title = "Aether Security Center",
+        subtitle = "Secrets, manifest, permissions, WebView, TLS, reports",
+        icon = Icons.Outlined.Security,
+        enabled = true,
+    ),
+    LabSystem(
+        id = "testlab",
+        title = "Aether Android Test Lab",
+        subtitle = "Tests, builds, logcat, reports",
+        icon = Icons.Outlined.BugReport,
+        enabled = false,
+    ),
+    LabSystem(
+        id = "supply",
+        title = "Aether Supply Chain Auditor",
+        subtitle = "Dependencies, licences, SBOM, advisories",
+        icon = Icons.Outlined.Checklist,
+        enabled = false,
+    ),
+    LabSystem(
+        id = "workspaces",
+        title = "Aether Isolated Agent Workspaces",
+        subtitle = "Worktrees, branches, conflicts, review",
+        icon = Icons.Outlined.AccountTree,
+        enabled = false,
+    ),
+    LabSystem(
+        id = "eval",
+        title = "Aether Model Evaluation Lab",
+        subtitle = "Benchmarks, latency, cost, tool reliability",
+        icon = Icons.Outlined.Science,
+        enabled = false,
+    ),
+    LabSystem(
+        id = "release",
+        title = "Aether Release Manager",
+        subtitle = "Versioning, signing, size, readiness",
+        icon = Icons.Outlined.RocketLaunch,
+        enabled = false,
+    ),
+)
+
+/**
+ * The Aether Engineering Lab: one section inside the existing navigation, with a dashboard that
+ * lists every system and a page per system.
+ *
+ * A system whose implementation has not landed yet is shown disabled rather than with controls that
+ * do nothing: a dead button reads as a broken feature, and this page is the place the user looks to
+ * know what actually works.
+ */
+@Composable
+fun EngineeringLabScreen(
+    container: AppContainer,
+    onBack: () -> Unit,
+    onOpenFile: (String, Int) -> Unit,
+    sessionId: String? = null,
+    projectId: String? = null,
+) {
+    val uiContext = androidx.compose.ui.platform.LocalContext.current
+    val workspace by remember(sessionId, projectId) {
+        container.workspace.forTools(sessionId, projectId)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    var openSystem by remember { mutableStateOf<String?>(null) }
+
+    Scaffold(
+        topBar = {
+            AppHeader(
+                title = uiContext.getString(R.string.engineering_lab_title),
+                subtitle = openSystem?.let { id -> systems.firstOrNull { it.id == id }?.title }
+                    ?: workspace?.displayPath,
+                onBack = { if (openSystem != null) openSystem = null else onBack() },
+            )
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (openSystem) {
+                "security" -> SecurityCenterPage(
+                    container = container,
+                    workspace = workspace,
+                    onOpenFile = onOpenFile,
+                )
+                else -> LabDashboard(
+                    hasWorkspace = workspace != null,
+                    onOpen = { system ->
+                        if (system.enabled) openSystem = system.id
+                        else Toast.makeText(
+                            uiContext,
+                            uiContext.getString(R.string.engineering_lab_not_ready),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LabDashboard(hasWorkspace: Boolean, onOpen: (LabSystem) -> Unit) {
+    val uiContext = androidx.compose.ui.platform.LocalContext.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = uiContext.getString(if (hasWorkspace) R.string.engineering_lab_intro else R.string.engineering_lab_no_workspace),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        systems.forEach { system ->
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth().clickable { onOpen(system) },
+            ) {
+                Row(
+                    Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        system.icon,
+                        contentDescription = null,
+                        tint = if (system.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            system.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (system.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            system.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = uiContext.getString(
+                            if (system.enabled) R.string.engineering_lab_status_ready else R.string.engineering_lab_status_pending,
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (system.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Icon(
+                        Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecurityCenterPage(
+    container: AppContainer,
+    workspace: com.aether.app.workspace.WorkspaceFs?,
+    onOpenFile: (String, Int) -> Unit,
+) {
+    val hasWorkspace = workspace != null
+    val uiContext = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val progress by container.engineeringLab.securityProgress.collectAsStateWithLifecycle()
+    var report by remember { mutableStateOf<ScanReport?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var severityFilter by remember { mutableStateOf<Severity?>(null) }
+    var query by remember { mutableStateOf("") }
+    fun scan() {
+        val fs = workspace ?: return
+        scanning = true
+        error = null
+        scope.launch {
+            runCatching { container.engineeringLab.scanSecurity(fs) }
+                .onSuccess { report = it }
+                .onFailure { error = it.message ?: it.javaClass.simpleName }
+            scanning = false
+        }
+    }
+
+    fun export(format: ReportFormat) {
+        val current = report ?: return
+        scope.launch {
+            runCatching { container.engineeringLab.exportSecurity(current, format) }
+                .onSuccess { exported -> shareFile(uiContext, exported.file, format) }
+                .onFailure { error = it.message ?: it.javaClass.simpleName }
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(onClick = { scan() }, enabled = hasWorkspace && !scanning) {
+                Text(uiContext.getString(R.string.engineering_lab_scan))
+            }
+            OutlinedButton(onClick = { export(ReportFormat.JSON) }, enabled = report != null) {
+                Text("JSON")
+            }
+            OutlinedButton(onClick = { export(ReportFormat.HTML) }, enabled = report != null) {
+                Text("HTML")
+            }
+            if (scanning) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Text(
+                    uiContext.getString(R.string.engineering_lab_scanning, progress),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        val current = report
+        error?.let {
+            Text(
+                it,
+                Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (!hasWorkspace) {
+            Text(
+                uiContext.getString(R.string.engineering_lab_no_workspace),
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@Column
+        }
+        if (current == null) {
+            Text(
+                uiContext.getString(R.string.engineering_lab_security_hint),
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@Column
+        }
+
+        SeverityStrip(current, severityFilter) { severityFilter = it }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            label = { Text(uiContext.getString(R.string.engineering_lab_search)) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+        val visible = current.sorted().filter { finding ->
+            (severityFilter == null || finding.severity == severityFilter) &&
+                (query.isBlank() || finding.title.contains(query, true) ||
+                    finding.file.contains(query, true) || finding.ruleId.contains(query, true))
+        }
+        Text(
+            uiContext.getString(
+                R.string.engineering_lab_result_line,
+                current.filesScanned,
+                current.durationMillis,
+                visible.size,
+            ),
+            Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (visible.isEmpty()) {
+            Text(
+                uiContext.getString(R.string.engineering_lab_no_findings),
+                Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@Column
+        }
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(visible, key = { it.ruleId + it.file + it.line }) { finding ->
+                FindingRow(finding, onOpenFile)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeverityStrip(report: ScanReport, selected: Severity?, onSelect: (Severity?) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        SeverityChip(
+            label = "All",
+            count = report.findings.size,
+            active = selected == null,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            onClick = { onSelect(null) },
+        )
+        Severity.entries.forEach { severity ->
+            SeverityChip(
+                label = severity.label,
+                count = report.count(severity),
+                active = selected == severity,
+                color = severityColor(severity),
+                onClick = { onSelect(if (selected == severity) null else severity) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SeverityChip(label: String, count: Int, active: Boolean, color: Color, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (active) color.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.clickable(onClick = onClick),
+    ) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                color = color,
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                count.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FindingRow(finding: Finding, onOpenFile: (String, Int) -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    finding.severity.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = severityColor(finding.severity),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    finding.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                finding.location,
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = AetherMono),
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable { onOpenFile(finding.file, finding.line) },
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                finding.evidence,
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AetherMono),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                finding.remediation,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (finding.confidence != Confidence.CONFIRMED) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    finding.confidence.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+private fun severityColor(severity: Severity): Color = when (severity) {
+    Severity.CRITICAL -> Color(0xFFFF6B76)
+    Severity.HIGH -> Color(0xFFFF9A5C)
+    Severity.MEDIUM -> Color(0xFFE8C55C)
+    Severity.LOW -> Color(0xFF6FC6DE)
+    Severity.INFORMATIONAL -> Color(0xFF9AA6B8)
+}
+
+/** Hands a rendered report to the system share sheet through the app's existing FileProvider. */
+private fun shareFile(context: Context, file: java.io.File, format: ReportFormat) {
+    runCatching {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.update", file)
+        val mime = if (format == ReportFormat.JSON) "application/json" else "text/html"
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, file.name)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(send, file.name))
+    }.onFailure { error ->
+        Toast.makeText(
+            context,
+            context.getString(R.string.ui_failed, error.localizedMessage ?: error.javaClass.simpleName),
+            Toast.LENGTH_LONG,
+        ).show()
+    }
+}
