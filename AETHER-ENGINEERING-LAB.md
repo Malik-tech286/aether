@@ -192,3 +192,31 @@ ahead/behind parsing and change comparison.
 Known limits: only `git` operations that need no network are used (no fetch, no push, no PR); a
 merge or rebase is not executed from the page yet, it only reports whether one is safe; worktrees on
 an SSH host depend on the host's git version supporting `--porcelain`.
+
+## System 5 — Aether Model Evaluation Lab (core implemented, page not yet)
+
+Package: `com.aether.app.engineeringlab.eval`. **Status: the logic is implemented and tested; the
+page and the provider wiring are not.** The dashboard card stays disabled with "Not yet" until they
+are, so nothing in the app claims a feature that is not reachable.
+
+- `BenchmarkSuite`: five identical tasks every model receives (safe Kotlin parsing, error handling,
+  SQL injection avoidance, coroutine cancellation, emitting one tool call as JSON), each with
+  objective required and forbidden signals.
+- `CodeScorer`: scores an answer from those signals plus placeholder, debug-print and hedging checks.
+  It is labelled a heuristic everywhere: it cannot tell whether code compiles.
+- `ToolCallParser`: extracts a tool call from a plain or fenced JSON answer and reports validity.
+- `CostModel`: price per million tokens for the models it knows, and null for the ones it does not,
+  so an unknown price never becomes a fake zero.
+- `EvaluationRunner`: one call per model/task pair through the `ModelCaller` interface, recording a
+  failed call as a failed attempt instead of aborting the run.
+- `Ranking`: quality 50%, success 20%, latency 15%, cost 15%, with a component dropped and the rest
+  re-normalised when its input is missing, and a deterministic tie-break by model id.
+
+Tests: `app/src/test/java/com/aether/app/engineeringlab/eval` — 11 JUnit tests covering scoring
+signals and penalties, tool-call parsing, cost arithmetic including unknown models, a runner with a
+failing model, ranking order and determinism, the missing-cost case and the suite's own shape.
+
+Not implemented yet, and why: the `ModelCaller` implementation over the app's providers. The
+provider layer is a streaming API driven by `AgentEngine`, so wiring a single-shot benchmark call
+needs that path read properly rather than guessed; the existing `ProviderKeyCheck` only proves a key
+works and returns no generated text. Until that is written and compiled, there is no Run button.
