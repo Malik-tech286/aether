@@ -31,4 +31,16 @@
     <string name="engineering_lab_release_bump">معاينة ترقية الإصدار</string>
     <string name="engineering_lab_release_bump_preview">هيبقى versionCode %1$s و versionName %2$s</string>
     <string name="engineering_lab_release_bump_readonly">معاينة بس. مفيش أي حاجة اتكتبت في ملف البناء.</string>
+    <string name="engineering_lab_workspaces_refresh">تحديث</string>
+    <string name="engineering_lab_workspaces_create">مساحة عمل جديدة</string>
+    <string name="engineering_lab_workspaces_task">اسم المهمة</string>
+    <string name="engineering_lab_workspaces_create_confirm">إنشاء</string>
+    <string name="engineering_lab_workspaces_remove">حذف</string>
+    <string name="engineering_lab_workspaces_remove_confirm">تحذف %1$s؟ حالتها: %2$s.</string>
+    <string name="engineering_lab_workspaces_remove_confirm_action">احذف</string>
+    <string name="engineering_lab_workspaces_refused">الحذف اترفض</string>
+    <string name="engineering_lab_workspaces_force">احذف بالإجبار</string>
+    <string name="engineering_lab_workspaces_detached">HEAD مش على فرع</string>
+    <string name="engineering_lab_workspaces_empty">مفيش مساحات عمل غير النسخة الأساسية.</string>
+    <string name="engineering_lab_workspaces_hint">اعرض مساحات العمل (worktrees) بتاعة الريبو، وشوف أنهي واحدة فيها تغييرات لسه متعملتش كوميت أو تعارضات، واعمل مساحة معزولة على فرع لوحدها.</string>
 </resources>

@@ -31,4 +31,16 @@
     <string name="engineering_lab_release_bump">Version bump preview</string>
     <string name="engineering_lab_release_bump_preview">Would become versionCode %1$s, versionName %2$s</string>
     <string name="engineering_lab_release_bump_readonly">Preview only. Nothing has been written to the build script.</string>
+    <string name="engineering_lab_workspaces_refresh">Refresh</string>
+    <string name="engineering_lab_workspaces_create">New workspace</string>
+    <string name="engineering_lab_workspaces_task">Task name</string>
+    <string name="engineering_lab_workspaces_create_confirm">Create</string>
+    <string name="engineering_lab_workspaces_remove">Remove</string>
+    <string name="engineering_lab_workspaces_remove_confirm">Remove %1$s? It is %2$s.</string>
+    <string name="engineering_lab_workspaces_remove_confirm_action">Remove</string>
+    <string name="engineering_lab_workspaces_refused">Removal refused</string>
+    <string name="engineering_lab_workspaces_force">Remove anyway</string>
+    <string name="engineering_lab_workspaces_detached">detached HEAD</string>
+    <string name="engineering_lab_workspaces_empty">No worktrees beyond the main checkout.</string>
+    <string name="engineering_lab_workspaces_hint">List this repository's git worktrees, see which hold uncommitted work or conflicts, and create an isolated workspace on its own branch.</string>
 </resources>

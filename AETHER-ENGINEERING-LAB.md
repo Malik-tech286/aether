@@ -161,3 +161,34 @@ Loading, empty and error states exist on every page: a progress indicator with a
 during a scan, an explanatory empty state before the first run, and the error text from the failed
 call rendered in the error colour. The four systems that have not landed yet are shown disabled with
 "Not yet" instead of dead controls.
+
+## System 4 — Aether Isolated Agent Workspaces (implemented)
+
+Package: `com.aether.app.engineeringlab.workspaces`, page inside the Engineering Lab section.
+
+- `WorktreeParsing` reads `git worktree list --porcelain` (path, HEAD, branch, bare, detached,
+  locked, prunable) and `git status --porcelain` (staged, untracked, renamed, deleted, and the seven
+  unmerged pairs that mean a conflict), plus `--left-right --count` for ahead/behind.
+- `WorkspaceSafety` is the rule layer every destructive action goes through: removing a worktree is
+  refused while it has uncommitted changes, conflicts or a lock, and the refusal carries the count
+  and the way out; an unreadable worktree is refused even with force; a branch cannot be deleted
+  while a worktree has it checked out; a merge is refused while the workspace is dirty or behind its
+  base.
+- `WorktreeCommands` builds every git command with POSIX single-quote escaping, so a branch name or
+  path containing spaces, quotes or `$(...)` cannot become a second command. Branch names are
+  slugged from the task and de-duplicated; new worktrees are created beside the repository, never
+  inside it.
+- `ChangeComparison` compares two worktrees' change sets and names the files both touch, which is
+  where a merge will conflict.
+- The page lists worktrees with their state, creates one on a new branch from a task name, and
+  removes one through a confirmation dialog. A refused removal shows the reason and offers force as
+  a separate choice.
+
+Tests: `app/src/test/java/com/aether/app/engineeringlab/workspaces` — 15 JUnit tests covering
+porcelain parsing, conflict pairs, state labels, every safety rule (including force and unreadable),
+command quoting against an injection attempt, branch-name de-duplication, worktree path placement,
+ahead/behind parsing and change comparison.
+
+Known limits: only `git` operations that need no network are used (no fetch, no push, no PR); a
+merge or rebase is not executed from the page yet, it only reports whether one is safe; worktrees on
+an SSH host depend on the host's git version supporting `--porcelain`.

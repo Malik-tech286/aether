@@ -12,6 +12,14 @@ import com.aether.app.engineeringlab.release.ReleaseReadiness
 import com.aether.app.engineeringlab.release.ReleaseReport
 import com.aether.app.engineeringlab.release.VersionBump
 import com.aether.app.engineeringlab.security.SecurityScanEngine
+import com.aether.app.engineeringlab.workspaces.ChangeComparison
+import com.aether.app.engineeringlab.workspaces.ComparedFile
+import com.aether.app.engineeringlab.workspaces.SafetyDecision
+import com.aether.app.engineeringlab.workspaces.Worktree
+import com.aether.app.engineeringlab.workspaces.WorktreeCommands
+import com.aether.app.engineeringlab.workspaces.WorktreeParsing
+import com.aether.app.engineeringlab.workspaces.WorktreeState
+import com.aether.app.engineeringlab.workspaces.WorkspaceSafety
 import com.aether.app.engineeringlab.supply.Distribution
 import com.aether.app.engineeringlab.supply.OsvClient
 import com.aether.app.engineeringlab.supply.SbomWriter
@@ -53,7 +61,10 @@ enum class SbomFormat { CYCLONEDX, SPDX }
  * Every scan runs on [Dispatchers.IO] over a [WorkspaceFs], so a scan of a large project never
  * blocks the UI and never reads files on the main thread.
  */
-class EngineeringLab(private val context: Context) {
+class EngineeringLab(
+    private val context: Context,
+    private val shellRouter: com.aether.app.data.env.ShellTierRouter,
+) {
 
     /** Files scanned so far in the running scan; the UI collects it for the progress line. */
     val securityProgress = MutableStateFlow(0)
@@ -150,6 +161,75 @@ class EngineeringLab(private val context: Context) {
                 it.severity == com.aether.app.engineeringlab.security.Severity.HIGH
         })
         ReleaseReport(config = config, checks = checks)
+    }
+
+    /**
+     * Lists the repository's worktrees and the state of each one. Read-only.
+     *
+     * Every command runs through the app's existing shell router in the workspace root, so this
+     * works on a device workspace and on an SSH host the same way.
+     */
+    suspend fun listWorktrees(fs: WorkspaceFs): List<WorktreeState> = withContext(Dispatchers.IO) {
+        val listing = runGit(fs, WorktreeCommands.list())
+        if (listing.exitCode != 0) {
+            error(listing.rawStderr.ifBlank { listing.rawOutput }.take(300).ifBlank { "git worktree list failed" })
+        }
+        WorktreeParsing.parseWorktreeList(listing.rawOutput).map { worktree ->
+            val status = runCatching { runGit(fs, WorktreeCommands.status(worktree.path)) }.getOrNull()
+            when {
+                status == null -> WorktreeState(worktree, readError = "git status could not run")
+                status.exitCode != 0 -> WorktreeState(
+                    worktree,
+                    readError = status.rawStderr.ifBlank { status.rawOutput }.take(160).ifBlank { "git status failed" },
+                )
+                else -> WorktreeState(worktree, WorktreeParsing.parseStatus(status.rawOutput))
+            }
+        }
+    }
+
+    /** Creates an isolated worktree on a new branch. Returns the path it created. */
+    suspend fun createWorktree(fs: WorkspaceFs, task: String, base: String = "main"): String = withContext(Dispatchers.IO) {
+        val root = fs.shellRoot?.absolutePath
+            ?: error("Isolated workspaces need a device workspace with shell access.")
+        val existing = listWorktrees(fs).mapNotNull { it.worktree.branchShort }.toSet()
+        val branch = WorktreeCommands.branchName(task, existing)
+        val path = WorktreeCommands.worktreePath(root, branch)
+        val result = runGit(fs, WorktreeCommands.create(path, branch, base))
+        if (result.exitCode != 0) {
+            error(result.rawStderr.ifBlank { result.rawOutput }.take(300).ifBlank { "git worktree add failed" })
+        }
+        path
+    }
+
+    /**
+     * Removes a worktree, but only when [WorkspaceSafety] allows it. [force] is what the user ticks
+     * after reading the refusal, never a default.
+     */
+    suspend fun removeWorktree(fs: WorkspaceFs, state: WorktreeState, force: Boolean): SafetyDecision =
+        withContext(Dispatchers.IO) {
+            val decision = WorkspaceSafety.canRemove(state, force)
+            if (!decision.allowed) return@withContext decision
+            val result = runGit(fs, WorktreeCommands.remove(state.worktree.path, force))
+            if (result.exitCode != 0) {
+                SafetyDecision.refuse(result.rawStderr.ifBlank { result.rawOutput }.take(300).ifBlank { "git worktree remove failed" })
+            } else {
+                SafetyDecision.allow()
+            }
+        }
+
+    /** Files two worktrees both touch, which is where a merge will conflict. */
+    suspend fun compareWorktrees(fs: WorkspaceFs, first: WorktreeState, second: WorktreeState): List<ComparedFile> =
+        ChangeComparison.compare(first.changes, second.changes)
+
+    private suspend fun runGit(fs: WorkspaceFs, command: String): com.aether.app.data.env.ShellRunResult {
+        val root = fs.shellRoot?.absolutePath
+            ?: error("These controls need a device workspace with shell access.")
+        return shellRouter.runWorkspace(
+            "cd " + WorktreeCommands.quote(root) + " && " + command,
+            fs,
+            timeoutMs = 60_000,
+            maxOutput = 256_000,
+        )
     }
 
     /** What a version bump would change, without changing it. */

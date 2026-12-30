@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.RocketLaunch
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +62,7 @@ import com.aether.app.engineeringlab.SbomFormat
 import com.aether.app.engineeringlab.release.BumpPart
 import com.aether.app.engineeringlab.release.ReleaseCheck
 import com.aether.app.engineeringlab.release.ReleaseReport
+import com.aether.app.engineeringlab.workspaces.WorktreeState
 import com.aether.app.engineeringlab.security.Severity
 import com.aether.app.engineeringlab.supply.DependencyAdvisory
 import com.aether.app.engineeringlab.supply.LicenseFinding
@@ -68,6 +70,7 @@ import com.aether.app.engineeringlab.supply.SupplyChainReport
 import com.aether.app.ui.common.AppHeader
 import com.aether.app.ui.common.Button
 import com.aether.app.ui.common.OutlinedButton
+import com.aether.app.ui.common.TextButton
 import com.aether.app.ui.theme.AetherMono
 import kotlinx.coroutines.launch
 
@@ -107,7 +110,7 @@ private val systems = listOf(
         title = "Aether Isolated Agent Workspaces",
         subtitle = "Worktrees, branches, conflicts, review",
         icon = Icons.Outlined.AccountTree,
-        enabled = false,
+        enabled = true,
     ),
     LabSystem(
         id = "eval",
@@ -167,6 +170,7 @@ fun EngineeringLabScreen(
                 )
                 "supply" -> SupplyChainPage(container = container, workspace = workspace)
                 "release" -> ReleasePage(container = container, workspace = workspace)
+                "workspaces" -> WorkspacesPage(container = container, workspace = workspace)
                 else -> LabDashboard(
                     hasWorkspace = workspace != null,
                     summary = summary,
@@ -927,5 +931,247 @@ private fun ReleaseCheckRow(check: ReleaseCheck) {
                 )
             }
         }
+    }
+}
+
+/**
+ * Isolated Agent Workspaces page: the repository's git worktrees, what state each one is in, and the
+ * two operations that matter (create one on a new branch, remove one). Removal goes through the
+ * safety rules first: a worktree holding uncommitted work is refused with the reason, and forcing it
+ * is a separate, explicit choice.
+ */
+@Composable
+private fun WorkspacesPage(container: AppContainer, workspace: com.aether.app.workspace.WorkspaceFs?) {
+    val uiContext = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var states by remember { mutableStateOf<List<WorktreeState>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    var taskName by remember { mutableStateOf("") }
+    var pendingRemoval by remember { mutableStateOf<WorktreeState?>(null) }
+    var refusal by remember { mutableStateOf<String?>(null) }
+    var refusedState by remember { mutableStateOf<WorktreeState?>(null) }
+
+    fun refresh() {
+        val fs = workspace ?: return
+        busy = true
+        error = null
+        scope.launch {
+            runCatching { container.engineeringLab.listWorktrees(fs) }
+                .onSuccess { states = it }
+                .onFailure { error = it.message ?: it.javaClass.simpleName }
+            busy = false
+        }
+    }
+
+    fun remove(state: WorktreeState, force: Boolean) {
+        val fs = workspace ?: return
+        busy = true
+        error = null
+        scope.launch {
+            val decision = runCatching { container.engineeringLab.removeWorktree(fs, state, force) }
+                .getOrElse { com.aether.app.engineeringlab.workspaces.SafetyDecision(false, it.message ?: "removal failed") }
+            if (decision.allowed) {
+                refusal = null
+                refusedState = null
+                refresh()
+            } else {
+                refusal = decision.reason
+                refusedState = state
+            }
+            busy = false
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(onClick = { refresh() }, enabled = workspace != null && !busy) {
+                Text(uiContext.getString(R.string.engineering_lab_workspaces_refresh))
+            }
+            OutlinedButton(onClick = { creating = true }, enabled = workspace != null && !busy) {
+                Text(uiContext.getString(R.string.engineering_lab_workspaces_create))
+            }
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        }
+        error?.let {
+            Text(
+                it,
+                Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        val current = states
+        if (current == null) {
+            Text(
+                uiContext.getString(R.string.engineering_lab_workspaces_hint),
+                Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@Column
+        }
+        if (current.isEmpty()) {
+            Text(
+                uiContext.getString(R.string.engineering_lab_workspaces_empty),
+                Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@Column
+        }
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(current, key = { it.worktree.path }) { state ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                state.worktree.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                state.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = when {
+                                    state.readError != null -> MaterialTheme.colorScheme.error
+                                    state.conflicted || state.dirty -> MaterialTheme.colorScheme.error
+                                    else -> MaterialTheme.colorScheme.primary
+                                },
+                            )
+                        }
+                        Text(
+                            state.worktree.branchShort ?: uiContext.getString(R.string.engineering_lab_workspaces_detached),
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = AetherMono),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            state.worktree.path,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AetherMono),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (state.changes.isNotEmpty()) {
+                            Text(
+                                state.changes.take(5).joinToString(", ") { it.path.substringAfterLast('/') },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        TextButton(
+                            onClick = { pendingRemoval = state },
+                            enabled = !busy,
+                        ) {
+                            Text(uiContext.getString(R.string.engineering_lab_workspaces_remove))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (creating) {
+        AlertDialog(
+            onDismissRequest = { creating = false },
+            title = { Text(uiContext.getString(R.string.engineering_lab_workspaces_create)) },
+            text = {
+                OutlinedTextField(
+                    value = taskName,
+                    onValueChange = { taskName = it },
+                    singleLine = true,
+                    label = { Text(uiContext.getString(R.string.engineering_lab_workspaces_task)) },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val fs = workspace
+                        if (fs != null && taskName.isNotBlank()) {
+                            creating = false
+                            busy = true
+                            scope.launch {
+                                runCatching { container.engineeringLab.createWorktree(fs, taskName) }
+                                    .onSuccess {
+                                        taskName = ""
+                                        refresh()
+                                    }
+                                    .onFailure { error = it.message ?: it.javaClass.simpleName }
+                                busy = false
+                            }
+                        }
+                    },
+                ) { Text(uiContext.getString(R.string.engineering_lab_workspaces_create_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { creating = false }) {
+                    Text(uiContext.getString(R.string.settings_action_cancel))
+                }
+            },
+        )
+    }
+
+    pendingRemoval?.let { state ->
+        AlertDialog(
+            onDismissRequest = { pendingRemoval = null },
+            title = { Text(uiContext.getString(R.string.engineering_lab_workspaces_remove)) },
+            text = {
+                Text(
+                    uiContext.getString(
+                        R.string.engineering_lab_workspaces_remove_confirm,
+                        state.worktree.name,
+                        state.label,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingRemoval = null
+                    remove(state, force = false)
+                }) { Text(uiContext.getString(R.string.engineering_lab_workspaces_remove_confirm_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoval = null }) {
+                    Text(uiContext.getString(R.string.settings_action_cancel))
+                }
+            },
+        )
+    }
+
+    refusal?.let { reason ->
+        AlertDialog(
+            onDismissRequest = { refusal = null },
+            title = { Text(uiContext.getString(R.string.engineering_lab_workspaces_refused)) },
+            text = { Text(reason) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val state = refusedState
+                    refusal = null
+                    refusedState = null
+                    if (state != null) remove(state, force = true)
+                }) { Text(uiContext.getString(R.string.engineering_lab_workspaces_force)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { refusal = null }) {
+                    Text(uiContext.getString(R.string.settings_action_cancel))
+                }
+            },
+        )
     }
 }
