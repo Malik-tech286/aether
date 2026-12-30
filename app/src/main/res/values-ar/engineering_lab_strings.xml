@@ -13,4 +13,12 @@
     <string name="engineering_lab_search">ابحث في النتائج</string>
     <string name="engineering_lab_result_line">%1$d ملف اتفحص · %2$d مللي ثانية · %3$d ظاهر</string>
     <string name="engineering_lab_no_findings">مفيش نتائج مطابقة للفلتر ده.</string>
+    <string name="engineering_lab_supply_scan">افحص المكتبات</string>
+    <string name="engineering_lab_supply_online">افحص الثغرات</string>
+    <string name="engineering_lab_supply_hint">افحص ملفات البناء عشان تجيب مكتبات Gradle وMaven وnpm وبايثون، والتزامات الترخيص، وتعمل SBOM. الفحص نفسه مش بيرفع أي حاجة.</string>
+    <string name="engineering_lab_supply_summary">%1$d مكتبة · %2$d مباشرة · %3$d غير مباشرة</string>
+    <string name="engineering_lab_supply_online_note">فحص الثغرات بيبعت اسم المكتبة والإصدار والنظام بس لـ osv.dev. مفيش أي ملف أو مسار أو مفتاح بيتبعت.</string>
+    <string name="engineering_lab_supply_advisories">الثغرات: %1$d مكتبة متأثرة، %2$d خطيرة أو عالية</string>
+    <string name="engineering_lab_supply_licenses">التزامات الترخيص</string>
+    <string name="engineering_lab_supply_warnings">ملاحظات</string>
 </resources>

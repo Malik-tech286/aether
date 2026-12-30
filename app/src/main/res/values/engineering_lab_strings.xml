@@ -13,4 +13,12 @@
     <string name="engineering_lab_search">Search findings</string>
     <string name="engineering_lab_result_line">%1$d files scanned · %2$d ms · %3$d shown</string>
     <string name="engineering_lab_no_findings">No findings match this filter.</string>
+    <string name="engineering_lab_supply_scan">Scan dependencies</string>
+    <string name="engineering_lab_supply_online">Check advisories</string>
+    <string name="engineering_lab_supply_hint">Scan the build files to list Gradle, Maven, npm and Python dependencies, their licence obligations and an SBOM. Nothing is uploaded by a scan.</string>
+    <string name="engineering_lab_supply_summary">%1$d dependencies · %2$d direct · %3$d transitive</string>
+    <string name="engineering_lab_supply_online_note">Checking advisories sends package names, versions and ecosystems to osv.dev. No source file, path or secret is sent.</string>
+    <string name="engineering_lab_supply_advisories">Advisories: %1$d dependencies affected, %2$d critical or high</string>
+    <string name="engineering_lab_supply_licenses">Licence obligations</string>
+    <string name="engineering_lab_supply_warnings">Notes</string>
 </resources>

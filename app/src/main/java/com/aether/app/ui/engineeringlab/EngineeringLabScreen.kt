@@ -57,7 +57,11 @@ import com.aether.app.engineeringlab.security.Confidence
 import com.aether.app.engineeringlab.security.Finding
 import com.aether.app.engineeringlab.security.ReportFormat
 import com.aether.app.engineeringlab.security.ScanReport
+import com.aether.app.engineeringlab.SbomFormat
 import com.aether.app.engineeringlab.security.Severity
+import com.aether.app.engineeringlab.supply.DependencyAdvisory
+import com.aether.app.engineeringlab.supply.LicenseFinding
+import com.aether.app.engineeringlab.supply.SupplyChainReport
 import com.aether.app.ui.common.AppHeader
 import com.aether.app.ui.common.Button
 import com.aether.app.ui.common.OutlinedButton
@@ -93,7 +97,7 @@ private val systems = listOf(
         title = "Aether Supply Chain Auditor",
         subtitle = "Dependencies, licences, SBOM, advisories",
         icon = Icons.Outlined.Checklist,
-        enabled = false,
+        enabled = true,
     ),
     LabSystem(
         id = "workspaces",
@@ -157,6 +161,7 @@ fun EngineeringLabScreen(
                     workspace = workspace,
                     onOpenFile = onOpenFile,
                 )
+                "supply" -> SupplyChainPage(container = container, workspace = workspace)
                 else -> LabDashboard(
                     hasWorkspace = workspace != null,
                     onOpen = { system ->
@@ -508,5 +513,210 @@ private fun shareFile(context: Context, file: java.io.File, format: ReportFormat
             context.getString(R.string.ui_failed, error.localizedMessage ?: error.javaClass.simpleName),
             Toast.LENGTH_LONG,
         ).show()
+    }
+}
+
+/**
+ * Supply Chain Auditor page: dependency discovery, licence obligations, advisories and SBOM export.
+ *
+ * The advisory lookup is the one action that uses the network, so it is a separate button with the
+ * exact disclosure next to it: package names, versions and ecosystems only.
+ */
+@Composable
+private fun SupplyChainPage(container: AppContainer, workspace: com.aether.app.workspace.WorkspaceFs?) {
+    val uiContext = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var report by remember { mutableStateOf<SupplyChainReport?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var onlineChecked by remember { mutableStateOf(false) }
+
+    fun scan() {
+        val fs = workspace ?: return
+        busy = true
+        error = null
+        onlineChecked = false
+        scope.launch {
+            runCatching { container.engineeringLab.scanSupply(fs) }
+                .onSuccess { report = it }
+                .onFailure { error = it.message ?: it.javaClass.simpleName }
+            busy = false
+        }
+    }
+
+    fun checkOnline() {
+        val current = report ?: return
+        busy = true
+        error = null
+        scope.launch {
+            runCatching { container.engineeringLab.checkAdvisories(current) }
+                .onSuccess {
+                    report = it
+                    onlineChecked = true
+                }
+                .onFailure { error = it.message ?: it.javaClass.simpleName }
+            busy = false
+        }
+    }
+
+    fun exportSbom(format: SbomFormat) {
+        val current = report ?: return
+        scope.launch {
+            runCatching { container.engineeringLab.exportSbom(current, format) }
+                .onSuccess { exported -> shareFile(uiContext, exported.file, ReportFormat.JSON) }
+                .onFailure { error = it.message ?: it.javaClass.simpleName }
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(onClick = { scan() }, enabled = workspace != null && !busy) {
+                Text(uiContext.getString(R.string.engineering_lab_supply_scan))
+            }
+            OutlinedButton(onClick = { checkOnline() }, enabled = report != null && !busy) {
+                Text(uiContext.getString(R.string.engineering_lab_supply_online))
+            }
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        }
+        error?.let {
+            Text(
+                it,
+                Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        val current = report
+        if (current == null) {
+            Text(
+                uiContext.getString(R.string.engineering_lab_supply_hint),
+                Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@Column
+        }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                uiContext.getString(
+                    R.string.engineering_lab_supply_summary,
+                    current.inventory.dependencies.size,
+                    current.inventory.direct.size,
+                    current.inventory.transitive.size,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { exportSbom(SbomFormat.CYCLONEDX) }) { Text("CycloneDX") }
+                OutlinedButton(onClick = { exportSbom(SbomFormat.SPDX) }) { Text("SPDX") }
+            }
+            Text(
+                uiContext.getString(R.string.engineering_lab_supply_online_note),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (onlineChecked) {
+                Text(
+                    uiContext.getString(
+                        R.string.engineering_lab_supply_advisories,
+                        current.withAdvisories,
+                        current.criticalAdvisories,
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                current.advisories.take(30).forEach { entry ->
+                    AdvisoryRow(entry)
+                }
+            }
+            if (current.licenses.isNotEmpty()) {
+                Text(
+                    uiContext.getString(R.string.engineering_lab_supply_licenses),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                current.licenses.take(30).forEach { LicenseRow(it) }
+            }
+            if (current.warnings.isNotEmpty()) {
+                Text(
+                    uiContext.getString(R.string.engineering_lab_supply_warnings),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                current.warnings.forEach { warning ->
+                    Text(
+                        warning,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun AdvisoryRow(entry: DependencyAdvisory) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            Text(
+                entry.dependency.displayName,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            entry.advisories.take(4).forEach { advisory ->
+                Text(
+                    advisory.id + " · " + (advisory.severity ?: "unknown") + " · " + advisory.summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                advisory.fixedVersion?.let { fixed ->
+                    Text(
+                        "fixed in $fixed",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LicenseRow(finding: LicenseFinding) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            Text(
+                finding.dependency.displayName + " · " + finding.category.label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            finding.obligation?.let { obligation ->
+                Text(
+                    obligation,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }

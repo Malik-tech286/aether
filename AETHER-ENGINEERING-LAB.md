@@ -37,12 +37,12 @@ Design decisions that keep the report usable:
 - Reports are written as JSON and as a self-contained dark HTML page with no external assets, and
   handed to the system share sheet through the app's existing FileProvider (`cacheDir/shared`).
 
-### Gap in System 1
+### Dependency vulnerability checks
 
-"Dependency vulnerability checks" from the master prompt is **not implemented yet**. It belongs to
-the same OSV client that System 3 (Supply Chain Auditor) needs, so it will be wired into the
-Security Center when System 3 lands. Until then the Security Center does not report dependency
-CVEs, and the UI does not pretend it does.
+The master prompt lists dependency vulnerability checks inside System 1. They are implemented in
+System 3 (the OSV advisory check below) rather than duplicated in the Security Center report: one
+audit, one place to read it. The Security Center page does not claim a dependency check it does not
+run itself.
 
 ### Tests
 
@@ -70,3 +70,44 @@ Run them on a machine with the Android toolchain:
    handled, but a `>` inside a quoted attribute value would end the tag early. Android manifests do
    not normally contain one.
 4. Secret rules are shape-based. A credential in a format no rule knows is not reported.
+
+## System 3 — Aether Supply Chain Auditor (implemented)
+
+Package: `com.aether.app.engineeringlab.supply`, page inside the Engineering Lab section.
+
+Discovery reads the build files the project already has, without running Gradle, npm or pip:
+
+| File | What is read |
+| --- | --- |
+| `build.gradle(.kts)`, `settings.gradle(.kts)` | `implementation`, `api`, `ksp`, `kapt`, `classpath`, test variants, `platform(...)` coordinates |
+| `gradle/libs.versions.toml` | version aliases and `libs.*` accessors resolved to coordinates |
+| `pom.xml` | Maven dependencies and scopes |
+| `package.json` | dependencies, devDependencies, peerDependencies, optionalDependencies |
+| `package-lock.json` | resolved transitive tree with each entry's own version and licence |
+| `requirements.txt` | pinned and ranged Python dependencies |
+| `pyproject.toml` | `[project] dependencies` |
+
+What it does with them:
+
+- Direct and transitive dependencies are separated, and a declaration plus its lock entry merge into
+  one row (the declaration decides the scope, the lock entry supplies the resolved version and
+  licence).
+- Versions managed elsewhere are reported as unknown rather than invented.
+- Licences are classified (public domain, permissive, weak copyleft, strong copyleft, network
+  copyleft, proprietary, unknown) and each class carries a concrete obligation for the distribution
+  channel. A Maven or Gradle coordinate declares no licence offline, so those are counted in one
+  aggregate note instead of 50 "unknown" rows.
+- SBOM export as CycloneDX 1.5 and SPDX 2.3, byte-stable for the same inventory, with package URLs
+  and no project file paths.
+- The advisory check queries osv.dev in one batch. The request body is built by
+  `OsvClient.buildQueryBody` and contains package name, version and ecosystem only; it is a separate
+  button with that disclosure printed next to it, and a scan never uses the network.
+
+Tests: `app/src/test/java/com/aether/app/engineeringlab/supply` — 33 JUnit tests covering every
+parser, version-catalog resolution, licence classification and obligations, CycloneDX/SPDX shape and
+escaping, inventory merge, aggregate licence note, advisory ordering, the OSV request body (asserting
+no path or file name is included) and a malformed response.
+
+Known limits for this system: no POM or metadata fetch, so Maven licences are unknown offline; npm
+lock v1 (`dependencies` tree) is not parsed; Python extras and markers are ignored; advisories are
+per declared version, not per resolved graph.
