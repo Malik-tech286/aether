@@ -4,6 +4,13 @@ import android.content.Context
 import com.aether.app.engineeringlab.security.ReportFormat
 import com.aether.app.engineeringlab.security.ScanReport
 import com.aether.app.engineeringlab.security.SecurityReportWriter
+import com.aether.app.engineeringlab.release.BumpPart
+import com.aether.app.engineeringlab.release.BumpPlan
+import com.aether.app.engineeringlab.release.GradleReleaseParser
+import com.aether.app.engineeringlab.release.ReleaseConfig
+import com.aether.app.engineeringlab.release.ReleaseReadiness
+import com.aether.app.engineeringlab.release.ReleaseReport
+import com.aether.app.engineeringlab.release.VersionBump
 import com.aether.app.engineeringlab.security.SecurityScanEngine
 import com.aether.app.engineeringlab.supply.Distribution
 import com.aether.app.engineeringlab.supply.OsvClient
@@ -21,6 +28,17 @@ import java.util.Locale
 
 /** A rendered report on disk, ready to hand to the system share sheet. */
 data class EngineeringReportFile(val file: File, val text: String)
+
+/**
+ * The newest result of each system, so the dashboard can show what a run found without opening
+ * every page. A null field means that system has not run yet.
+ */
+data class LabSummary(
+    val securityFindings: Int? = null,
+    val securityBlocking: Int? = null,
+    val dependencies: Int? = null,
+    val releaseBlocking: Int? = null,
+)
 
 /** The two SBOM formats the auditor can export. */
 enum class SbomFormat { CYCLONEDX, SPDX }
@@ -40,6 +58,9 @@ class EngineeringLab(private val context: Context) {
     /** Files scanned so far in the running scan; the UI collects it for the progress line. */
     val securityProgress = MutableStateFlow(0)
 
+    /** Dashboard state: the newest counts from each system that has run. */
+    val summary = MutableStateFlow(LabSummary())
+
     private val supplyAuditor = SupplyChainAuditor(Distribution.PLAY_STORE)
 
     private val exportDirectory: File
@@ -47,9 +68,17 @@ class EngineeringLab(private val context: Context) {
 
     suspend fun scanSecurity(fs: WorkspaceFs): ScanReport = withContext(Dispatchers.IO) {
         securityProgress.value = 0
-        SecurityScanEngine(WorkspaceProjectSource(fs)).scan { scanned ->
+        val report = SecurityScanEngine(WorkspaceProjectSource(fs)).scan { scanned ->
             securityProgress.value = scanned
         }
+        summary.value = summary.value.copy(
+            securityFindings = report.findings.size,
+            securityBlocking = report.findings.count {
+                it.severity == com.aether.app.engineeringlab.security.Severity.CRITICAL ||
+                    it.severity == com.aether.app.engineeringlab.security.Severity.HIGH
+            },
+        )
+        report
     }
 
     /**
@@ -75,6 +104,7 @@ class EngineeringLab(private val context: Context) {
      */
     suspend fun scanSupply(fs: WorkspaceFs): SupplyChainReport = withContext(Dispatchers.IO) {
         val inventory = supplyAuditor.discover(WorkspaceProjectSource(fs))
+        summary.value = summary.value.copy(dependencies = inventory.dependencies.size)
         supplyAuditor.audit(inventory)
     }
 
@@ -101,6 +131,29 @@ class EngineeringLab(private val context: Context) {
             file.writeText(text)
             EngineeringReportFile(file, text)
         }
+
+    /**
+     * Reads the Android module's build script and runs the release checks. Read-only: nothing is
+     * written, signed or built, so it is safe to run at any time.
+     */
+    suspend fun scanRelease(fs: WorkspaceFs): ReleaseReport = withContext(Dispatchers.IO) {
+        val buildFiles = WorkspaceProjectSource(fs).files()
+            .filter { it.path.endsWith("build.gradle.kts") || it.path.endsWith("build.gradle") }
+            .toList()
+        val module = buildFiles.firstOrNull { it.text.contains("com.android.application") }
+            ?: buildFiles.firstOrNull()
+            ?: error("No Gradle build file was found in this workspace.")
+        val config = GradleReleaseParser.parse(module.path, module.text)
+        val checks = ReleaseReadiness.check(config)
+        summary.value = summary.value.copy(releaseBlocking = checks.count {
+            it.severity == com.aether.app.engineeringlab.security.Severity.CRITICAL ||
+                it.severity == com.aether.app.engineeringlab.security.Severity.HIGH
+        })
+        ReleaseReport(config = config, checks = checks)
+    }
+
+    /** What a version bump would change, without changing it. */
+    fun planVersionBump(config: ReleaseConfig, part: BumpPart): BumpPlan? = VersionBump.plan(config, part)
 
     private suspend fun postJson(url: String, body: String): String = withContext(Dispatchers.IO) {
         val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {

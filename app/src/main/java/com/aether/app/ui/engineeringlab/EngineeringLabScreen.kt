@@ -58,6 +58,9 @@ import com.aether.app.engineeringlab.security.Finding
 import com.aether.app.engineeringlab.security.ReportFormat
 import com.aether.app.engineeringlab.security.ScanReport
 import com.aether.app.engineeringlab.SbomFormat
+import com.aether.app.engineeringlab.release.BumpPart
+import com.aether.app.engineeringlab.release.ReleaseCheck
+import com.aether.app.engineeringlab.release.ReleaseReport
 import com.aether.app.engineeringlab.security.Severity
 import com.aether.app.engineeringlab.supply.DependencyAdvisory
 import com.aether.app.engineeringlab.supply.LicenseFinding
@@ -118,7 +121,7 @@ private val systems = listOf(
         title = "Aether Release Manager",
         subtitle = "Versioning, signing, size, readiness",
         icon = Icons.Outlined.RocketLaunch,
-        enabled = false,
+        enabled = true,
     ),
 )
 
@@ -143,6 +146,7 @@ fun EngineeringLabScreen(
         container.workspace.forTools(sessionId, projectId)
     }.collectAsStateWithLifecycle(initialValue = null)
     var openSystem by remember { mutableStateOf<String?>(null) }
+    val summary by container.engineeringLab.summary.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -162,8 +166,10 @@ fun EngineeringLabScreen(
                     onOpenFile = onOpenFile,
                 )
                 "supply" -> SupplyChainPage(container = container, workspace = workspace)
+                "release" -> ReleasePage(container = container, workspace = workspace)
                 else -> LabDashboard(
                     hasWorkspace = workspace != null,
+                    summary = summary,
                     onOpen = { system ->
                         if (system.enabled) openSystem = system.id
                         else Toast.makeText(
@@ -179,7 +185,11 @@ fun EngineeringLabScreen(
 }
 
 @Composable
-private fun LabDashboard(hasWorkspace: Boolean, onOpen: (LabSystem) -> Unit) {
+private fun LabDashboard(
+    hasWorkspace: Boolean,
+    summary: com.aether.app.engineeringlab.LabSummary,
+    onOpen: (LabSystem) -> Unit,
+) {
     val uiContext = androidx.compose.ui.platform.LocalContext.current
     Column(
         Modifier
@@ -227,7 +237,7 @@ private fun LabDashboard(hasWorkspace: Boolean, onOpen: (LabSystem) -> Unit) {
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = uiContext.getString(
+                        text = resultLine(system.id, summary) ?: uiContext.getString(
                             if (system.enabled) R.string.engineering_lab_status_ready else R.string.engineering_lab_status_pending,
                         ),
                         style = MaterialTheme.typography.labelSmall,
@@ -487,6 +497,14 @@ private fun FindingRow(finding: Finding, onOpenFile: (String, Int) -> Unit) {
     }
 }
 
+/** The newest result for a system, or null when it has not run in this session. */
+private fun resultLine(systemId: String, summary: com.aether.app.engineeringlab.LabSummary): String? = when (systemId) {
+    "security" -> summary.securityFindings?.let { "$it findings · ${summary.securityBlocking ?: 0} high+" }
+    "supply" -> summary.dependencies?.let { "$it deps" }
+    "release" -> summary.releaseBlocking?.let { "$it blocking" }
+    else -> null
+}
+
 private fun severityColor(severity: Severity): Color = when (severity) {
     Severity.CRITICAL -> Color(0xFFFF6B76)
     Severity.HIGH -> Color(0xFFFF9A5C)
@@ -715,6 +733,197 @@ private fun LicenseRow(finding: LicenseFinding) {
                     obligation,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Release Manager page: what the release build actually is, what blocks shipping it, and what a
+ * version bump would change. Everything on this page is read-only; the bump is a preview of the two
+ * lines that would move, and nothing is written, signed or built from here.
+ */
+@Composable
+private fun ReleasePage(container: AppContainer, workspace: com.aether.app.workspace.WorkspaceFs?) {
+    val uiContext = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var report by remember { mutableStateOf<ReleaseReport?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var bumpPart by remember { mutableStateOf<BumpPart?>(null) }
+
+    fun scan() {
+        val fs = workspace ?: return
+        busy = true
+        error = null
+        scope.launch {
+            runCatching { container.engineeringLab.scanRelease(fs) }
+                .onSuccess { report = it }
+                .onFailure { error = it.message ?: it.javaClass.simpleName }
+            busy = false
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(onClick = { scan() }, enabled = workspace != null && !busy) {
+                Text(uiContext.getString(R.string.engineering_lab_release_scan))
+            }
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        }
+        error?.let {
+            Text(
+                it,
+                Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        val current = report
+        if (current == null) {
+            Text(
+                uiContext.getString(R.string.engineering_lab_release_hint),
+                Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@Column
+        }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        current.config.sourceFile,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = AetherMono),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        uiContext.getString(
+                            R.string.engineering_lab_release_version,
+                            current.config.versionCode?.toString() ?: "—",
+                            current.config.versionName ?: "—",
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        uiContext.getString(
+                            R.string.engineering_lab_release_sdk,
+                            current.config.minSdk?.toString() ?: "—",
+                            current.config.targetSdk?.toString() ?: "—",
+                            current.config.compileSdk?.toString() ?: "—",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        current.config.applicationId ?: uiContext.getString(R.string.engineering_lab_release_no_app_id),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AetherMono),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Text(
+                if (current.ready) {
+                    uiContext.getString(R.string.engineering_lab_release_ready)
+                } else {
+                    uiContext.getString(R.string.engineering_lab_release_blocked, current.blocking.size)
+                },
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (current.ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+            current.checks.forEach { check -> ReleaseCheckRow(check) }
+            Text(
+                uiContext.getString(R.string.engineering_lab_release_bump),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { bumpPart = BumpPart.PATCH }) { Text("Patch") }
+                OutlinedButton(onClick = { bumpPart = BumpPart.MINOR }) { Text("Minor") }
+                OutlinedButton(onClick = { bumpPart = BumpPart.MAJOR }) { Text("Major") }
+            }
+            val plan = bumpPart?.let { part -> container.engineeringLab.planVersionBump(current.config, part) }
+            if (plan != null) {
+                Text(
+                    uiContext.getString(
+                        R.string.engineering_lab_release_bump_preview,
+                        plan.versionCode.toString(),
+                        plan.versionName,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                plan.edits.forEach { edit ->
+                    Text(
+                        "${edit.line}: ${edit.key} ${edit.from} → ${edit.to}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AetherMono),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    uiContext.getString(R.string.engineering_lab_release_bump_readonly),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun ReleaseCheckRow(check: ReleaseCheck) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    check.severity.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = severityColor(check.severity),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    check.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Text(
+                check.detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                check.remediation,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (check.line > 0) {
+                Text(
+                    "${check.file}:${check.line}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AetherMono),
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }

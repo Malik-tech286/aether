@@ -21,4 +21,14 @@
     <string name="engineering_lab_supply_advisories">الثغرات: %1$d مكتبة متأثرة، %2$d خطيرة أو عالية</string>
     <string name="engineering_lab_supply_licenses">التزامات الترخيص</string>
     <string name="engineering_lab_supply_warnings">ملاحظات</string>
+    <string name="engineering_lab_release_scan">افحص إعدادات الإصدار</string>
+    <string name="engineering_lab_release_hint">بيقرا ملف بناء موديول الأندرويد ويتأكد الإصدار هيطلع إيه فعلاً: الرقم والاسم، والتوقيع، والديبج، والتصغير، ومعرف التطبيق.</string>
+    <string name="engineering_lab_release_version">versionCode %1$s · versionName %2$s</string>
+    <string name="engineering_lab_release_sdk">minSdk %1$s · targetSdk %2$s · compileSdk %3$s</string>
+    <string name="engineering_lab_release_no_app_id">مفيش applicationId متعرّف</string>
+    <string name="engineering_lab_release_ready">مفيش مشاكل مانعة في إعدادات الإصدار دي.</string>
+    <string name="engineering_lab_release_blocked">%1$d مشكلة مانعة قبل ما الإصدار ده ينشر.</string>
+    <string name="engineering_lab_release_bump">معاينة ترقية الإصدار</string>
+    <string name="engineering_lab_release_bump_preview">هيبقى versionCode %1$s و versionName %2$s</string>
+    <string name="engineering_lab_release_bump_readonly">معاينة بس. مفيش أي حاجة اتكتبت في ملف البناء.</string>
 </resources>

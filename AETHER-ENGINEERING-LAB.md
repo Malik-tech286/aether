@@ -111,3 +111,53 @@ no path or file name is included) and a malformed response.
 Known limits for this system: no POM or metadata fetch, so Maven licences are unknown offline; npm
 lock v1 (`dependencies` tree) is not parsed; Python extras and markers are ignored; advisories are
 per declared version, not per resolved graph.
+
+## System 6 — Aether Release Manager (implemented, read-only)
+
+Package: `com.aether.app.engineeringlab.release`, page inside the Engineering Lab section.
+
+- `GradleReleaseParser` reads the Android module build script without evaluating it: namespace,
+  applicationId, versionCode, versionName, minSdk, targetSdk, compileSdk, and the assignments inside
+  `buildTypes.release` and `buildTypes.debug`, each with its line number and block path.
+- `ReleaseReadiness` checks what makes a release unsafe: release signed with the debug keystore
+  (critical), no signing config (critical), debuggable release (critical), an applicationIdSuffix on
+  release (high), minification off (medium), missing versionCode or versionName (high/medium), a
+  non-numeric versionName (low), namespace and applicationId differing (informational). A setting
+  that is computed at configure time (`isMinifyEnabled = optimize`) is reported as informational
+  rather than as a false alarm.
+- `VersionBump` produces a plan, not an edit: the next versionCode, the next versionName for
+  patch/minor/major, and the exact line edits that would produce them. `VersionBump.apply` is a pure
+  function the caller can use after the user confirms; the page itself writes nothing.
+- `ChangelogGenerator` turns commit subjects into grouped Markdown release notes.
+- `ApkAnalyzer` breaks an APK's zip entry table into DEX code, native libraries, resources, assets,
+  signature files, manifest and resource table, with the largest entries and human-readable sizes.
+
+Tests: `app/src/test/java/com/aether/app/engineeringlab/release` — 15 JUnit tests covering block
+attribution, every readiness rule (including the computed-setting case), the ready/blocked verdict,
+version bump arithmetic and its exact edits, changelog grouping and the APK size breakdown.
+
+### Not implemented in System 6 yet, and shown as such
+
+The page does not offer controls for these, because the code behind them is not written:
+- Running an APK/AAB build and reporting its result (needs the Android toolchain; that belongs to the
+  separate build stage).
+- APK signature verification (needs `apksigner`), and package-name verification of a built APK
+  (needs its binary manifest).
+- A changelog read from `git log` in the app (the generator exists and is tested; the page does not
+  yet have a git-log source wired to it).
+- APK size analysis of a real APK (the analyzer is implemented and tested; the page has no file
+  picker for an APK yet).
+
+## UI map (page, navigation, controls, backend call)
+
+| System | Navigation | Page | Controls and the call behind each |
+| --- | --- | --- | --- |
+| Lab dashboard | sidebar tile "Aether Lab" in the Tools row; route `engineering-lab?session=&project=` | dashboard | each card opens its system; card line shows the newest counts from `EngineeringLab.summary` |
+| S1 Security Center | dashboard card | Security Center | "Scan project" → `EngineeringLab.scanSecurity`; severity chips and search filter in place; tapping a finding opens the file at its line; JSON / HTML → `exportSecurity` then the system share sheet |
+| S3 Supply Chain | dashboard card | Supply Chain | "Scan dependencies" → `scanSupply`; "Check advisories" → `checkAdvisories` (the only network call, disclosure printed beside it); CycloneDX / SPDX → `exportSbom` |
+| S6 Release Manager | dashboard card | Release | "Check release config" → `scanRelease`; Patch/Minor/Major → `planVersionBump` (preview only, states that nothing is written) |
+
+Loading, empty and error states exist on every page: a progress indicator with a live file counter
+during a scan, an explanatory empty state before the first run, and the error text from the failed
+call rendered in the error colour. The four systems that have not landed yet are shown disabled with
+"Not yet" instead of dead controls.
