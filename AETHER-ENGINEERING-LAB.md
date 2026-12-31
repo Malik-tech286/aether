@@ -155,6 +155,7 @@ The page does not offer controls for these, because the code behind them is not 
 | Lab dashboard | sidebar tile "Aether Lab" in the Tools row; route `engineering-lab?session=&project=` | dashboard | each card opens its system; card line shows the newest counts from `EngineeringLab.summary` |
 | S1 Security Center | dashboard card | Security Center | "Scan project" → `EngineeringLab.scanSecurity`; severity chips and search filter in place; tapping a finding opens the file at its line; JSON / HTML → `exportSecurity` then the system share sheet |
 | S3 Supply Chain | dashboard card | Supply Chain | "Scan dependencies" → `scanSupply`; "Check advisories" → `checkAdvisories` (the only network call, disclosure printed beside it); CycloneDX / SPDX → `exportSbom` |
+| S5 Model Eval | dashboard card | Model Evaluation | tap a provider to select it; "Run benchmark" → `runEvaluation` (real provider calls) → `rankEvaluation`; live "%d / %d calls" counter |
 | S6 Release Manager | dashboard card | Release | "Check release config" → `scanRelease`; Patch/Minor/Major → `planVersionBump` (preview only, states that nothing is written) |
 
 Loading, empty and error states exist on every page: a progress indicator with a live file counter
@@ -193,11 +194,9 @@ Known limits: only `git` operations that need no network are used (no fetch, no 
 merge or rebase is not executed from the page yet, it only reports whether one is safe; worktrees on
 an SSH host depend on the host's git version supporting `--porcelain`.
 
-## System 5 — Aether Model Evaluation Lab (core implemented, page not yet)
+## System 5 — Aether Model Evaluation Lab (implemented)
 
-Package: `com.aether.app.engineeringlab.eval`. **Status: the logic is implemented and tested; the
-page and the provider wiring are not.** The dashboard card stays disabled with "Not yet" until they
-are, so nothing in the app claims a feature that is not reachable.
+Package: `com.aether.app.engineeringlab.eval`, page inside the Engineering Lab section.
 
 - `BenchmarkSuite`: five identical tasks every model receives (safe Kotlin parsing, error handling,
   SQL injection avoidance, coroutine cancellation, emitting one tool call as JSON), each with
@@ -216,7 +215,13 @@ Tests: `app/src/test/java/com/aether/app/engineeringlab/eval` — 11 JUnit tests
 signals and penalties, tool-call parsing, cost arithmetic including unknown models, a runner with a
 failing model, ranking order and determinism, the missing-cost case and the suite's own shape.
 
-Not implemented yet, and why: the `ModelCaller` implementation over the app's providers. The
-provider layer is a streaming API driven by `AgentEngine`, so wiring a single-shot benchmark call
-needs that path read properly rather than guessed; the existing `ProviderKeyCheck` only proves a key
-works and returns no generated text. Until that is written and compiled, there is no Run button.
+`ProviderModelCaller` is the real caller: it resolves the selected provider from
+`ProviderRepository.providers`, takes the key through `effectiveApiKey`/`apiKey`, and streams one
+answer per task through `ProviderFactory.create(config).streamChat(...)`, so the lab measures the
+same connection the chat uses (base URL, protocol, key rotation, proxy). Text deltas are joined, and
+`StreamEvent.Usage` supplies the token counts the cost estimate needs. A provider failure is recorded
+as a failed attempt with the provider's own error text, which the provider layer already redacts.
+
+The page lists the configured providers with a tap to select, runs the suite against the selection
+with a live call counter, and shows the ranking with success count, quality, average latency, tool
+format rate and estimated cost. Empty state when no provider exists, error state when a run throws.

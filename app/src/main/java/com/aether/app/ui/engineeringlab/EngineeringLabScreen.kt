@@ -62,6 +62,8 @@ import com.aether.app.engineeringlab.SbomFormat
 import com.aether.app.engineeringlab.release.BumpPart
 import com.aether.app.engineeringlab.release.ReleaseCheck
 import com.aether.app.engineeringlab.release.ReleaseReport
+import com.aether.app.engineeringlab.eval.EvaluationReport
+import com.aether.app.engineeringlab.eval.ModelTarget
 import com.aether.app.engineeringlab.workspaces.WorktreeState
 import com.aether.app.engineeringlab.security.Severity
 import com.aether.app.engineeringlab.supply.DependencyAdvisory
@@ -117,7 +119,7 @@ private val systems = listOf(
         title = "Aether Model Evaluation Lab",
         subtitle = "Benchmarks, latency, cost, tool reliability",
         icon = Icons.Outlined.Science,
-        enabled = false,
+        enabled = true,
     ),
     LabSystem(
         id = "release",
@@ -171,6 +173,7 @@ fun EngineeringLabScreen(
                 "supply" -> SupplyChainPage(container = container, workspace = workspace)
                 "release" -> ReleasePage(container = container, workspace = workspace)
                 "workspaces" -> WorkspacesPage(container = container, workspace = workspace)
+                "eval" -> ModelEvalPage(container = container)
                 else -> LabDashboard(
                     hasWorkspace = workspace != null,
                     summary = summary,
@@ -1173,5 +1176,168 @@ private fun WorkspacesPage(container: AppContainer, workspace: com.aether.app.wo
                 }
             },
         )
+    }
+}
+
+/**
+ * Model Evaluation Lab page: pick the configured providers to compare, run the same tasks against
+ * all of them, and read the ranking. Every number comes from a real call through the provider stack;
+ * a provider that fails is shown as failed rather than dropped.
+ */
+@Composable
+private fun ModelEvalPage(container: AppContainer) {
+    val uiContext = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val providers by container.providers.providers.collectAsStateWithLifecycle(initialValue = emptyList())
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var report by remember { mutableStateOf<EvaluationReport?>(null) }
+    var ranked by remember { mutableStateOf<List<com.aether.app.engineeringlab.eval.Ranking.Weighted>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0 to 0) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun run() {
+        val targets = providers.filter { it.id in selected }.map {
+            ModelTarget(id = it.model.ifBlank { it.id }, label = "${it.name} · ${it.model}", providerId = it.id)
+        }
+        if (targets.isEmpty()) return
+        busy = true
+        error = null
+        progress = 0 to targets.size * com.aether.app.engineeringlab.eval.BenchmarkSuite.tasks.size
+        scope.launch {
+            runCatching {
+                container.engineeringLab.runEvaluation(targets) { done, total -> progress = done to total }
+            }.onSuccess { result ->
+                report = result
+                ranked = container.engineeringLab.rankEvaluation(result)
+            }.onFailure { error = it.message ?: it.javaClass.simpleName }
+            busy = false
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(onClick = { run() }, enabled = !busy && selected.isNotEmpty()) {
+                Text(uiContext.getString(R.string.engineering_lab_eval_run))
+            }
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Text(
+                    uiContext.getString(R.string.engineering_lab_eval_progress, progress.first, progress.second),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        error?.let {
+            Text(
+                it,
+                Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                uiContext.getString(R.string.engineering_lab_eval_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (providers.isEmpty()) {
+                Text(
+                    uiContext.getString(R.string.engineering_lab_eval_no_providers),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            providers.forEach { provider ->
+                val checked = provider.id in selected
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (checked) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        selected = if (checked) selected - provider.id else selected + provider.id
+                    },
+                ) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(provider.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                provider.model.ifBlank { uiContext.getString(R.string.engineering_lab_eval_no_model) },
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AetherMono),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (checked) Text("✓", color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            if (ranked.isNotEmpty()) {
+                Text(
+                    uiContext.getString(R.string.engineering_lab_eval_ranking),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                ranked.forEachIndexed { index, entry ->
+                    val metrics = entry.metrics
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text(
+                                "${index + 1}. ${metrics.model.label} · ${(entry.score * 100).toInt()}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                uiContext.getString(
+                                    R.string.engineering_lab_eval_metrics,
+                                    metrics.successes,
+                                    metrics.attempts,
+                                    metrics.averageQuality.toInt(),
+                                    metrics.averageLatencyMs.toInt(),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            metrics.estimatedCostUsd?.let { cost ->
+                                Text(
+                                    uiContext.getString(R.string.engineering_lab_eval_cost, cost),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            metrics.toolCallSuccessRate?.let { rate ->
+                                Text(
+                                    uiContext.getString(R.string.engineering_lab_eval_tools, (rate * 100).toInt()),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+                report?.let { result ->
+                    Text(
+                        uiContext.getString(R.string.engineering_lab_eval_duration, result.durationMillis),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
     }
 }

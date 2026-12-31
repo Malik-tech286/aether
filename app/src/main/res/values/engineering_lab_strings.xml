@@ -43,4 +43,14 @@
     <string name="engineering_lab_workspaces_detached">detached HEAD</string>
     <string name="engineering_lab_workspaces_empty">No worktrees beyond the main checkout.</string>
     <string name="engineering_lab_workspaces_hint">List this repository's git worktrees, see which hold uncommitted work or conflicts, and create an isolated workspace on its own branch.</string>
+    <string name="engineering_lab_eval_run">Run benchmark</string>
+    <string name="engineering_lab_eval_progress">%1$d / %2$d calls</string>
+    <string name="engineering_lab_eval_hint">Pick two or more configured providers. Every model gets the same five tasks, and the ranking weighs quality, success, latency and cost. Calls are real and use your saved keys.</string>
+    <string name="engineering_lab_eval_no_providers">No provider is configured yet. Add one in Settings, then come back.</string>
+    <string name="engineering_lab_eval_no_model">no model selected</string>
+    <string name="engineering_lab_eval_ranking">Ranking</string>
+    <string name="engineering_lab_eval_metrics">%1$d of %2$d calls succeeded · quality %3$d/100 · %4$d ms average</string>
+    <string name="engineering_lab_eval_cost">Estimated cost: $%1$.4f</string>
+    <string name="engineering_lab_eval_tools">Tool call format correct: %1$d%%</string>
+    <string name="engineering_lab_eval_duration">Run took %1$d ms</string>
 </resources>

@@ -11,6 +11,14 @@ import com.aether.app.engineeringlab.release.ReleaseConfig
 import com.aether.app.engineeringlab.release.ReleaseReadiness
 import com.aether.app.engineeringlab.release.ReleaseReport
 import com.aether.app.engineeringlab.release.VersionBump
+import com.aether.app.engineeringlab.eval.BenchmarkSuite
+import com.aether.app.engineeringlab.eval.BenchmarkTask
+import com.aether.app.engineeringlab.eval.EvaluationReport
+import com.aether.app.engineeringlab.eval.EvaluationRunner
+import com.aether.app.engineeringlab.eval.ModelMetrics
+import com.aether.app.engineeringlab.eval.ModelTarget
+import com.aether.app.engineeringlab.eval.ProviderModelCaller
+import com.aether.app.engineeringlab.eval.Ranking
 import com.aether.app.engineeringlab.security.SecurityScanEngine
 import com.aether.app.engineeringlab.workspaces.ChangeComparison
 import com.aether.app.engineeringlab.workspaces.ComparedFile
@@ -64,6 +72,7 @@ enum class SbomFormat { CYCLONEDX, SPDX }
 class EngineeringLab(
     private val context: Context,
     private val shellRouter: com.aether.app.data.env.ShellTierRouter,
+    private val providers: com.aether.app.data.ProviderRepository,
 ) {
 
     /** Files scanned so far in the running scan; the UI collects it for the progress line. */
@@ -231,6 +240,23 @@ class EngineeringLab(
             maxOutput = 256_000,
         )
     }
+
+    /**
+     * Runs the benchmark suite against the selected models through the app's own provider stack.
+     * Every call is a real request; a failure is recorded as a failed attempt, never hidden.
+     */
+    suspend fun runEvaluation(
+        models: List<ModelTarget>,
+        tasks: List<BenchmarkTask> = BenchmarkSuite.tasks,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): EvaluationReport = EvaluationRunner(ProviderModelCaller(providers))
+        .run(models, tasks, onProgress)
+
+    /** Metrics and ranking for a finished report. Pure: no I/O, same input gives the same order. */
+    fun rankEvaluation(report: EvaluationReport): List<Ranking.Weighted> =
+        Ranking.rank(Ranking.metrics(report))
+
+    fun metrics(report: EvaluationReport): List<ModelMetrics> = Ranking.metrics(report)
 
     /** What a version bump would change, without changing it. */
     fun planVersionBump(config: ReleaseConfig, part: BumpPart): BumpPlan? = VersionBump.plan(config, part)
