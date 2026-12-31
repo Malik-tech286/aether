@@ -53,4 +53,11 @@
     <string name="engineering_lab_eval_cost">Estimated cost: $%1$.4f</string>
     <string name="engineering_lab_eval_tools">Tool call format correct: %1$d%%</string>
     <string name="engineering_lab_eval_duration">Run took %1$d ms</string>
+    <string name="engineering_lab_tests_discover">Discover tests</string>
+    <string name="engineering_lab_tests_run">Run unit tests</string>
+    <string name="engineering_lab_tests_running">Running the project's Gradle test task. This can take minutes.</string>
+    <string name="engineering_lab_tests_hint">Find the unit and instrumentation tests this project already has, then run the unit tests through its own Gradle task and read the JUnit report it writes.</string>
+    <string name="engineering_lab_tests_found">%1$d unit test files · %2$d instrumentation test files</string>
+    <string name="engineering_lab_tests_result">%1$d passed · %2$d failed · %3$d skipped · %4$d ms</string>
+    <string name="engineering_lab_tests_diagnostics">Build diagnostics: %1$d</string>
 </resources>

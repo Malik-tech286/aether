@@ -20,6 +20,11 @@ import com.aether.app.engineeringlab.eval.ModelTarget
 import com.aether.app.engineeringlab.eval.ProviderModelCaller
 import com.aether.app.engineeringlab.eval.Ranking
 import com.aether.app.engineeringlab.security.SecurityScanEngine
+import com.aether.app.engineeringlab.testing.BuildLogParser
+import com.aether.app.engineeringlab.testing.JUnitXmlParser
+import com.aether.app.engineeringlab.testing.TestDiscovery
+import com.aether.app.engineeringlab.testing.TestLabSnapshot
+import com.aether.app.engineeringlab.testing.TestRunSummary
 import com.aether.app.engineeringlab.workspaces.ChangeComparison
 import com.aether.app.engineeringlab.workspaces.ComparedFile
 import com.aether.app.engineeringlab.workspaces.SafetyDecision
@@ -230,6 +235,54 @@ class EngineeringLab(
     suspend fun compareWorktrees(fs: WorkspaceFs, first: WorktreeState, second: WorktreeState): List<ComparedFile> =
         ChangeComparison.compare(first.changes, second.changes)
 
+    /** Finds the tests the project already has. Reads files only. */
+    suspend fun discoverTests(fs: WorkspaceFs): TestLabSnapshot = withContext(Dispatchers.IO) {
+        TestDiscovery.discover(WorkspaceProjectSource(fs).files().map { it.path }.toList())
+    }
+
+    /**
+     * Runs the module's unit tests and reads the JUnit XML they write.
+     *
+     * This executes Gradle in the workspace, which can take minutes: the page shows a spinner and
+     * the run is cancellable by leaving the page. Instrumentation tests are never run from here,
+     * because that needs a device or emulator and this page does not pretend to have one.
+     */
+    suspend fun runUnitTests(fs: WorkspaceFs): TestLabSnapshot = withContext(Dispatchers.IO) {
+        val discovered = discoverTests(fs)
+        val result = runShell(fs, "./gradlew :app:testDebugUnitTest --console=plain")
+        val output = result.rawOutput + "\n" + result.rawStderr
+        val summaries = ArrayList<TestRunSummary>()
+        val directory = runCatching { fs.resolve("app/build/test-results/testDebugUnitTest") }.getOrNull()
+        if (directory != null && directory.exists && directory.isDirectory) {
+            for (node in runCatching { directory.list() }.getOrDefault(emptyList())) {
+                if (!node.isFile || !node.name.endsWith(".xml") || node.length > 5_000_000) continue
+                runCatching { summaries += JUnitXmlParser.parse(node.readText()) }
+            }
+        }
+        val notes = discovered.notes.toMutableList()
+        if (result.timedOut) notes += "The test task hit the time limit and was stopped."
+        if (summaries.isEmpty() && result.exitCode != 0) {
+            notes += "The test task failed before writing results. Last output: " +
+                output.trim().takeLast(400).ifBlank { "(no output)" }
+        }
+        discovered.copy(
+            lastRun = if (summaries.isEmpty()) null else JUnitXmlParser.merge(summaries),
+            diagnostics = BuildLogParser.diagnostics(output),
+            notes = notes,
+        )
+    }
+
+    private suspend fun runShell(fs: WorkspaceFs, command: String): com.aether.app.data.env.ShellRunResult {
+        val root = fs.shellRoot?.absolutePath
+            ?: error("This needs a device workspace with shell access.")
+        return shellRouter.runWorkspace(
+            "cd " + WorktreeCommands.quote(root) + " && " + command,
+            fs,
+            timeoutMs = TEST_TIMEOUT_MS,
+            maxOutput = 512_000,
+        )
+    }
+
     private suspend fun runGit(fs: WorkspaceFs, command: String): com.aether.app.data.env.ShellRunResult {
         val root = fs.shellRoot?.absolutePath
             ?: error("These controls need a device workspace with shell access.")
@@ -280,6 +333,10 @@ class EngineeringLab(
         } finally {
             connection.disconnect()
         }
+    }
+
+    private companion object {
+        const val TEST_TIMEOUT_MS = 900_000
     }
 
     private fun timestamp(): String =

@@ -1,0 +1,168 @@
+package com.aether.app.engineeringlab.testing
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TestLabTest {
+
+    private val junitXml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <testsuite name="com.aether.app.SecurityTest" tests="3" skipped="1" failures="1" errors="0" time="0.42">
+            <testcase name="detectsToken" classname="com.aether.app.SecurityTest" time="0.1"/>
+            <testcase name="ignoresPlaceholder" classname="com.aether.app.SecurityTest" time="0.2">
+                <failure message="expected false but was true">stack trace here</failure>
+            </testcase>
+            <testcase name="skippedOne" classname="com.aether.app.SecurityTest" time="0.0">
+                <skipped/>
+            </testcase>
+        </testsuite>
+        <testsuite name="com.aether.app.OtherTest" tests="1" failures="0" errors="1" time="0.1">
+            <testcase name="errorsOut" classname="com.aether.app.OtherTest" time="0.1">
+                <error message="boom">trace</error>
+            </testcase>
+        </testsuite>
+    """.trimIndent()
+
+    @Test
+    fun `junit xml is read into a run summary`() {
+        val summary = JUnitXmlParser.parse(junitXml)
+
+        assertEquals(2, summary.suites)
+        assertEquals(4, summary.total)
+        assertEquals(1, summary.passed)
+        assertEquals(2, summary.failed)
+        assertEquals(1, summary.skipped)
+        assertFalse(summary.ok)
+        assertEquals(0.52, summary.durationSeconds, 0.001)
+    }
+
+    @Test
+    fun `failure messages are kept for the failures only`() {
+        val summary = JUnitXmlParser.parse(junitXml)
+        val failures = summary.failures
+
+        assertEquals(2, failures.size)
+        assertEquals("expected false but was true", failures.first { it.name == "ignoresPlaceholder" }.message)
+        assertEquals("boom", failures.first { it.name == "errorsOut" }.message)
+        assertNull(summary.cases.first { it.name == "detectsToken" }.message)
+    }
+
+    @Test
+    fun `a green run is reported as ok`() {
+        val green = """
+            <testsuite name="A" tests="2" failures="0" errors="0" time="0.2">
+                <testcase name="one" classname="A" time="0.1"/>
+                <testcase name="two" classname="A" time="0.1"/>
+            </testsuite>
+        """.trimIndent()
+
+        val summary = JUnitXmlParser.parse(green)
+        assertTrue(summary.ok)
+        assertEquals(2, summary.passed)
+        assertEquals("A.two", summary.cases[1].displayName)
+    }
+
+    @Test
+    fun `several report files merge into one run`() {
+        val merged = JUnitXmlParser.merge(listOf(JUnitXmlParser.parse(junitXml), JUnitXmlParser.parse(junitXml)))
+        assertEquals(4, merged.suites)
+        assertEquals(8, merged.total)
+    }
+
+    @Test
+    fun `an empty or unknown report yields an empty summary`() {
+        val empty = JUnitXmlParser.parse("")
+        assertEquals(0, empty.total)
+        assertFalse(empty.ok)
+    }
+
+    @Test
+    fun `kotlin compiler errors and warnings are parsed with their position`() {
+        val log = """
+            > Task :app:compileDebugKotlin
+            e: file:///workspace/aether/app/src/main/java/Main.kt:12:34 Unresolved reference: foo
+            w: file:///workspace/aether/app/src/main/java/Other.kt:7:1 Variable is never used
+        """.trimIndent()
+
+        val diagnostics = BuildLogParser.diagnostics(log)
+
+        assertEquals(2, diagnostics.size)
+        val error = diagnostics.first { it.isError }
+        assertEquals(12, error.line)
+        assertEquals(34, error.column)
+        assertTrue(error.message.contains("Unresolved reference"))
+        assertTrue("the workspace prefix is stripped", error.file.endsWith("app/src/main/java/Main.kt"))
+        assertFalse(diagnostics[1].isError)
+    }
+
+    @Test
+    fun `javac errors and gradle failures are parsed`() {
+        val log = """
+            /workspace/app/src/main/java/Legacy.java:42: error: cannot find symbol
+            * What went wrong:
+            Execution failed for task ':app:compileDebugJavaWithJavac'.
+        """.trimIndent()
+
+        val diagnostics = BuildLogParser.diagnostics(log)
+
+        assertEquals(2, diagnostics.size)
+        assertEquals(42, diagnostics[0].line)
+        assertTrue(diagnostics[1].message.contains("Execution failed"))
+        assertEquals(0, diagnostics[1].line)
+    }
+
+    @Test
+    fun `a crash is read from logcat and a logged exception is not a crash`() {
+        val logcat = """
+            I/ActivityManager: Start proc com.aether.app
+            E/SomeWorker: java.io.IOException: transient, handled
+            E/AndroidRuntime: FATAL EXCEPTION: main
+            E/AndroidRuntime: Process: com.aether.app, PID: 4242
+            E/AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method
+            E/AndroidRuntime:     at com.aether.app.Main.onCreate(Main.kt:12)
+            E/AndroidRuntime:     at android.app.Activity.performCreate(Activity.java:8000)
+        """.trimIndent()
+
+        val crashes = CrashDetector.crashes(logcat)
+
+        assertEquals(1, crashes.size)
+        assertEquals("com.aether.app", crashes.first().process)
+        assertTrue(crashes.first().exception.contains("NullPointerException"))
+        assertEquals(2, crashes.first().frames.size)
+        assertTrue(crashes.first().summary.contains("com.aether.app"))
+    }
+
+    @Test
+    fun `no fatal exception means no crash`() {
+        val logcat = "E/SomeWorker: java.io.IOException: handled\nI/Ok: done"
+        assertTrue(CrashDetector.crashes(logcat).isEmpty())
+    }
+
+    @Test
+    fun `test discovery separates unit and instrumentation sources`() {
+        val snapshot = TestDiscovery.discover(
+            listOf(
+                "app/src/test/java/com/aether/app/SecretScannerTest.kt",
+                "app/src/test/java/com/aether/app/ManifestAnalyzerTest.kt",
+                "app/src/androidTest/java/com/aether/app/DeviceTest.kt",
+                "app/src/main/java/com/aether/app/Main.kt",
+                "README.md",
+            ),
+        )
+
+        assertEquals(2, snapshot.unitTestFiles.size)
+        assertEquals(1, snapshot.instrumentationTestFiles.size)
+        assertTrue(snapshot.hasTests)
+        assertTrue(snapshot.notes.any { it.contains("needs a device") })
+    }
+
+    @Test
+    fun `a project without tests says so`() {
+        val snapshot = TestDiscovery.discover(listOf("app/src/main/java/Main.kt"))
+        assertFalse(snapshot.hasTests)
+        assertTrue(snapshot.notes.any { it.contains("No unit or instrumentation test sources") })
+    }
+}

@@ -64,6 +64,7 @@ import com.aether.app.engineeringlab.release.ReleaseCheck
 import com.aether.app.engineeringlab.release.ReleaseReport
 import com.aether.app.engineeringlab.eval.EvaluationReport
 import com.aether.app.engineeringlab.eval.ModelTarget
+import com.aether.app.engineeringlab.testing.TestLabSnapshot
 import com.aether.app.engineeringlab.workspaces.WorktreeState
 import com.aether.app.engineeringlab.security.Severity
 import com.aether.app.engineeringlab.supply.DependencyAdvisory
@@ -98,7 +99,7 @@ private val systems = listOf(
         title = "Aether Android Test Lab",
         subtitle = "Tests, builds, logcat, reports",
         icon = Icons.Outlined.BugReport,
-        enabled = false,
+        enabled = true,
     ),
     LabSystem(
         id = "supply",
@@ -174,6 +175,7 @@ fun EngineeringLabScreen(
                 "release" -> ReleasePage(container = container, workspace = workspace)
                 "workspaces" -> WorkspacesPage(container = container, workspace = workspace)
                 "eval" -> ModelEvalPage(container = container)
+                "testlab" -> TestLabPage(container = container, workspace = workspace)
                 else -> LabDashboard(
                     hasWorkspace = workspace != null,
                     summary = summary,
@@ -1336,6 +1338,163 @@ private fun ModelEvalPage(container: AppContainer) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/**
+ * Android Test Lab page: what tests the project has, a real unit-test run, and what came back.
+ *
+ * The run is the project's own Gradle task, so its result is the project's own result. Instrumentation
+ * tests are listed but never claimed as run: that needs a device or emulator, and the page says so.
+ */
+@Composable
+private fun TestLabPage(container: AppContainer, workspace: com.aether.app.workspace.WorkspaceFs?) {
+    val uiContext = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var snapshot by remember { mutableStateOf<TestLabSnapshot?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var running by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun discover() {
+        val fs = workspace ?: return
+        busy = true
+        error = null
+        scope.launch {
+            runCatching { container.engineeringLab.discoverTests(fs) }
+                .onSuccess { snapshot = it }
+                .onFailure { error = it.message ?: it.javaClass.simpleName }
+            busy = false
+        }
+    }
+
+    fun runTests() {
+        val fs = workspace ?: return
+        busy = true
+        running = true
+        error = null
+        scope.launch {
+            runCatching { container.engineeringLab.runUnitTests(fs) }
+                .onSuccess { snapshot = it }
+                .onFailure { error = it.message ?: it.javaClass.simpleName }
+            running = false
+            busy = false
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(onClick = { discover() }, enabled = workspace != null && !busy) {
+                Text(uiContext.getString(R.string.engineering_lab_tests_discover))
+            }
+            Button(onClick = { runTests() }, enabled = workspace != null && !busy) {
+                Text(uiContext.getString(R.string.engineering_lab_tests_run))
+            }
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        }
+        error?.let {
+            Text(
+                it,
+                Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        val current = snapshot
+        if (current == null) {
+            Text(
+                uiContext.getString(R.string.engineering_lab_tests_hint),
+                Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@Column
+        }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (running) {
+                Text(
+                    uiContext.getString(R.string.engineering_lab_tests_running),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(
+                uiContext.getString(
+                    R.string.engineering_lab_tests_found,
+                    current.unitTestFiles.size,
+                    current.instrumentationTestFiles.size,
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            current.lastRun?.let { run ->
+                Text(
+                    uiContext.getString(
+                        R.string.engineering_lab_tests_result,
+                        run.passed,
+                        run.failed,
+                        run.skipped,
+                        (run.durationSeconds * 1000).toInt(),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (run.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                )
+                run.failures.take(20).forEach { case ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text(
+                                case.displayName,
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = AetherMono),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            case.message?.let { message ->
+                                Text(
+                                    message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (current.diagnostics.isNotEmpty()) {
+                Text(
+                    uiContext.getString(R.string.engineering_lab_tests_diagnostics, current.diagnostics.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                current.diagnostics.take(20).forEach { diagnostic ->
+                    Text(
+                        (if (diagnostic.file.isNotEmpty()) "${diagnostic.file}:${diagnostic.line} " else "") + diagnostic.message,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AetherMono),
+                        color = if (diagnostic.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            current.notes.forEach { note ->
+                Text(
+                    note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Spacer(Modifier.height(16.dp))
         }

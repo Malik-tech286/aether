@@ -53,4 +53,11 @@
     <string name="engineering_lab_eval_cost">التكلفة التقديرية: $%1$.4f</string>
     <string name="engineering_lab_eval_tools">صيغة نداء الأداة صحيحة: %1$d%%</string>
     <string name="engineering_lab_eval_duration">الاختبار خد %1$d مللي ثانية</string>
+    <string name="engineering_lab_tests_discover">اكتشف الاختبارات</string>
+    <string name="engineering_lab_tests_run">شغّل اختبارات الوحدة</string>
+    <string name="engineering_lab_tests_running">بيشغّل مهمة Gradle بتاعة الاختبارات. ممكن تاخد دقايق.</string>
+    <string name="engineering_lab_tests_hint">اكتشف اختبارات الوحدة والاختبارات على الجهاز الموجودة في المشروع، وبعدين شغّل اختبارات الوحدة من خلال مهمة Gradle بتاعته واقرا تقرير JUnit اللي بيتكتب.</string>
+    <string name="engineering_lab_tests_found">%1$d ملف اختبار وحدة · %2$d ملف اختبار جهاز</string>
+    <string name="engineering_lab_tests_result">%1$d نجح · %2$d فشل · %3$d اتخطى · %4$d مللي ثانية</string>
+    <string name="engineering_lab_tests_diagnostics">تشخيصات البناء: %1$d</string>
 </resources>

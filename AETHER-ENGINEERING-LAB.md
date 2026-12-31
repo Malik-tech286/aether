@@ -155,6 +155,7 @@ The page does not offer controls for these, because the code behind them is not 
 | Lab dashboard | sidebar tile "Aether Lab" in the Tools row; route `engineering-lab?session=&project=` | dashboard | each card opens its system; card line shows the newest counts from `EngineeringLab.summary` |
 | S1 Security Center | dashboard card | Security Center | "Scan project" → `EngineeringLab.scanSecurity`; severity chips and search filter in place; tapping a finding opens the file at its line; JSON / HTML → `exportSecurity` then the system share sheet |
 | S3 Supply Chain | dashboard card | Supply Chain | "Scan dependencies" → `scanSupply`; "Check advisories" → `checkAdvisories` (the only network call, disclosure printed beside it); CycloneDX / SPDX → `exportSbom` |
+| S2 Test Lab | dashboard card | Test Lab | "Discover tests" → `discoverTests`; "Run unit tests" → `runUnitTests` (the project's own `:app:testDebugUnitTest`, then JUnit XML read back); failures, diagnostics and notes rendered |
 | S5 Model Eval | dashboard card | Model Evaluation | tap a provider to select it; "Run benchmark" → `runEvaluation` (real provider calls) → `rankEvaluation`; live "%d / %d calls" counter |
 | S6 Release Manager | dashboard card | Release | "Check release config" → `scanRelease`; Patch/Minor/Major → `planVersionBump` (preview only, states that nothing is written) |
 
@@ -225,3 +226,28 @@ as a failed attempt with the provider's own error text, which the provider layer
 The page lists the configured providers with a tap to select, runs the suite against the selection
 with a live call counter, and shows the ranking with success count, quality, average latency, tool
 format rate and estimated cost. Empty state when no provider exists, error state when a run throws.
+
+## System 2 — Aether Android Test Lab (implemented)
+
+Package: `com.aether.app.engineeringlab.testing`, page inside the Engineering Lab section.
+
+- `TestDiscovery` finds the unit and instrumentation sources the project already has, and states that
+  instrumentation tests need a device or emulator rather than implying a run.
+- `runUnitTests` runs the module's own `:app:testDebugUnitTest` through the existing shell router, then
+  reads the JUnit XML Gradle writes under `app/build/test-results/testDebugUnitTest` and merges it. A
+  task that fails before writing results is reported with the tail of its output instead of an empty
+  green run.
+- `JUnitXmlParser` reads `testsuite`/`testcase`/`failure`/`error`/`skipped`, by attribute name, and
+  keeps failure messages.
+- `BuildLogParser` reads Kotlin (`e:`/`w:` with file:line:column), javac (`File.java:12: error:`) and
+  Gradle's `What went wrong:` sections.
+- `CrashDetector` reads `FATAL EXCEPTION` blocks from logcat, with the process name and frames. A
+  logged-but-handled exception is not a crash.
+
+Tests: `app/src/test/java/com/aether/app/engineeringlab/testing` — 11 JUnit tests covering JUnit XML
+(single, multi-suite, merged, empty), failure-message extraction, Kotlin and javac diagnostics, Gradle
+failure sections, crash detection (including the logcat-tagged stack form), and discovery.
+
+Known limits: the page does not run instrumentation tests, does not start an emulator, and does not
+capture logcat by itself — those need a device. Logcat parsing is implemented and tested, but nothing
+in the app feeds it yet, and the page says so instead of showing an empty crash section.
