@@ -27,7 +27,7 @@ import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.RocketLaunch
-import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -91,7 +91,7 @@ private val systems = listOf(
         id = "security",
         title = "Aether Security Center",
         subtitle = "Secrets, manifest, permissions, WebView, TLS, reports",
-        icon = Icons.Outlined.Security,
+        icon = Icons.Outlined.Shield,
         enabled = true,
     ),
     LabSystem(
