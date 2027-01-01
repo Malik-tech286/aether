@@ -66,4 +66,9 @@
     <string name="engineering_lab_tests_logcat_action">حلّل الانهيارات</string>
     <string name="engineering_lab_tests_logcat_none">مفيش FATAL EXCEPTION في النص ده.</string>
     <string name="engineering_lab_tests_logcat_found">اتلقى %1$d انهيار</string>
+    <string name="engineering_lab_release_changelog">سجل التغييرات</string>
+    <string name="engineering_lab_release_changelog_title">ملاحظات الإصدار من git</string>
+    <string name="engineering_lab_release_size">حجم الـAPK</string>
+    <string name="engineering_lab_release_no_apk">مفيش APK مبني في مساحة العمل لسه. شغّل build واعمل فحص تاني.</string>
+    <string name="engineering_lab_release_apk_total">%1$s في %2$d عنصر</string>
 </resources>

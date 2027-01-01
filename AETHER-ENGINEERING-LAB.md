@@ -299,3 +299,61 @@ Release
 Privacy and security
 - `PRIVACY.md` and `SECURITY.md` now state what the lab sends (osv.dev coordinates only, benchmark
   prompts to the configured providers) and why the accepted settings are accepted.
+
+## Final release pass (2027-01-02)
+
+Everything below was found by reading the code and proved by a unit test that fails without the fix.
+171 unit tests run and pass on a plain JVM (`kotlinc` + JUnit); the Android layer itself cannot be
+built in this environment and is not claimed as tested (see "What is not verified").
+
+Test Lab
+- A multi-module run cleared only `app/build/test-results` and read only `app/`, so a module such as
+  `core/data` was reported as NO_RESULTS while its XML sat on disk. The clear now covers every
+  results directory (`find`), and each module's XML is read.
+- The Gradle task path kept its project separators (`:core:data:testDebugUnitTest`); building it from
+  a filesystem path produced `:core/data:...`, which Gradle rejects.
+- `CrashDetector` was written, tested and unreachable. The page now has a logcat field and an
+  "Analyze crashes" button, which is what the system's own subtitle already promised.
+
+Model Evaluation
+- A provider that never answered stalled the whole run. Each call now has a 120 s timeout and is
+  recorded as a failed attempt.
+- A model whose price is unknown was scored on a smaller denominator (cost dropped), which ranked it
+  above an identical priced model. It is charged the median known price instead.
+
+Workspaces
+- `WorktreeParsing.parseAheadBehind` was never called, so branch, ahead and behind were always empty.
+  `listWorktrees` now fills them from `git rev-list --left-right --count <branch>...@{upstream}`.
+
+Release Manager
+- Groovy build scripts (`build.gradle`) were read as if they used the Kotlin DSL, so a Groovy module
+  reported a missing versionCode and no minification. `key value` assignments, legacy key names
+  (`minSdkVersion`, `minifyEnabled`, `debuggable`) and `create("release") { }` blocks are now parsed,
+  and a closing line that closes two blocks no longer swallows the next block.
+- The module's `AndroidManifest.xml` is read too: a `package` attribute that disagrees with
+  `applicationId` is a HIGH finding.
+- `ApkAnalyzer` and `ChangelogGenerator` were written, tested and unreachable, so the page's "size"
+  promise and `ReleaseReport.apkSize`/`changelog` were always empty. A scan now reads the newest APK
+  the build left in the workspace (its zip entry table only, no SDK) and the page has a Changelog
+  button that renders release notes from `git log`.
+
+Lab pages
+- Results were held in `remember`, so a rotation or theme change threw away a finished scan.
+  `LabStateCache` keeps the newest result per page and workspace for the life of the process.
+  Nothing is written to disk, so a restart starts clean.
+
+Integration
+- `LabIntegrationTest` runs the security scanner, the supply-chain auditor and the release manager
+  over one project tree and pins what they must agree on: findings point at real files, one inventory
+  entry per declared dependency, the version the build script declares, a matching manifest package.
+
+## What is not verified
+
+- No Debug or Release APK, no `lint`, no instrumented test and no Gradle task has run: this
+  environment has no Android SDK, NDK, adb or emulator, and its JVM is 11, which Gradle refuses.
+  Every Android-layer claim in this file is a statement about the code, not a test result.
+- The Compose screens have not been rendered. Their layout, dark-mode behaviour and responsive
+  behaviour are unverified.
+- SSH execution from the device is unverified: the command construction is unit tested, the host is
+  not reachable from here.
+- The Test Lab cannot cancel a running Gradle task from the page; a run stops at its 15 minute limit.

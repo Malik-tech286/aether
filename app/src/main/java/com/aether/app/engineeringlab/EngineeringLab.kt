@@ -8,6 +8,7 @@ import com.aether.app.engineeringlab.release.BumpPart
 import com.aether.app.engineeringlab.release.BumpPlan
 import com.aether.app.engineeringlab.release.GradleReleaseParser
 import com.aether.app.engineeringlab.release.ReleaseConfig
+import com.aether.app.engineeringlab.release.ApkSizeReport
 import com.aether.app.engineeringlab.release.ReleaseReadiness
 import com.aether.app.engineeringlab.release.ReleaseReport
 import com.aether.app.engineeringlab.release.VersionBump
@@ -196,7 +197,13 @@ class EngineeringLab(
             it.severity == com.aether.app.engineeringlab.security.Severity.CRITICAL ||
                 it.severity == com.aether.app.engineeringlab.security.Severity.HIGH
         })
-        ReleaseReport(config = config, checks = checks)
+        // A build that already ran leaves an APK in the workspace; its zip table says where the bytes
+        // went. A workspace without one is normal and is not an error.
+        val apk = runCatching {
+            val newest = builtApks(fs).firstOrNull() ?: return@runCatching null
+            analyzeApk(fs, newest)
+        }.getOrNull()
+        ReleaseReport(config = config, checks = checks, apkSize = apk)
     }
 
     /**
@@ -327,6 +334,45 @@ class EngineeringLab(
             runId = runId,
             diagnostics = BuildLogParser.diagnostics(output),
             notes = notes,
+        )
+    }
+
+    /** The APKs a Gradle build already left in the workspace, release builds first. Read-only. */
+    suspend fun builtApks(fs: WorkspaceFs): List<String> = withContext(Dispatchers.IO) {
+        fs.walk(".")
+            .filter { it.isFile && it.name.endsWith(".apk") && it.relPath.contains("/build/outputs/apk/") }
+            .map { it.relPath }
+            .toList()
+            .sortedWith(compareByDescending<String> { it.contains("release", ignoreCase = true) }.thenByDescending { it })
+    }
+
+    /**
+     * Breaks down the size of a built APK from its zip entry table. Needs a real directory to open
+     * the file, so a file-picker workspace cannot do this and says so.
+     */
+    suspend fun analyzeApk(fs: WorkspaceFs, relativePath: String): ApkSizeReport = withContext(Dispatchers.IO) {
+        val root = access(fs).workingDirectory
+            ?: error(access(fs).reason ?: "No shell for this workspace.")
+        val file = File(root, relativePath)
+        if (!file.isFile) error("No APK at " + relativePath)
+        java.util.zip.ZipFile(file).use { zip ->
+            val entries = zip.entries().asSequence()
+                .filter { !it.isDirectory }
+                .map { com.aether.app.engineeringlab.release.ApkEntry(it.name, it.size, it.compressedSize) }
+                .toList()
+            com.aether.app.engineeringlab.release.ApkAnalyzer.analyze(entries)
+        }
+    }
+
+    /** Release notes from the repository's own commit subjects. Read-only. */
+    suspend fun releaseChangelog(fs: WorkspaceFs, config: ReleaseConfig): String = withContext(Dispatchers.IO) {
+        val log = runGit(fs, "git log -60 --pretty=format:%s")
+        if (log.exitCode != 0) {
+            error(log.rawStderr.ifBlank { log.rawOutput }.take(200).ifBlank { "git log failed" })
+        }
+        com.aether.app.engineeringlab.release.ChangelogGenerator.render(
+            versionName = config.versionName ?: "Unreleased",
+            entries = com.aether.app.engineeringlab.release.ChangelogGenerator.parse(log.rawOutput.lines()),
         )
     }
 

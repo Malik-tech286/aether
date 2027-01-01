@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — Aether Engineering Lab
+
+### Added
+
+- **Engineering Lab, one section for six systems**: Security Center (secrets, manifest exposure, dangerous permissions, WebView, HTTP/TLS), Supply Chain Auditor (Gradle, npm and pip inventories, licences, SBOM in CycloneDX and SPDX, optional osv.dev advisories), Release Manager (version, signing, minification, readiness, APK size), Isolated Agent Workspaces (git worktrees, branches, conflicts, review), Model Evaluation Lab (real benchmark calls through the configured providers, quality, latency, cost, tool-call reliability) and Android Test Lab (test discovery, Gradle unit-test runs read from JUnit XML, build diagnostics, logcat crash analysis). Everything runs on the device against the open project; the only call that leaves it is an advisory lookup, and the page asks first.
+- The lab's results survive a rotation: each page keeps its newest result for the life of the process.
+
+### Fixed
+
+- Test Lab read only the `app` module's JUnit XML and cleared only its results directory, so a multi-module project showed a stale or missing report.
+- A benchmark call with no answer blocked the run instead of being recorded as a failed attempt.
+- A model with no published price was ranked above an identical priced model.
+- Worktree branch and ahead/behind were parsed and never shown.
+- A Groovy `build.gradle` module was reported as having no version and no minification.
+- A manifest `package` that disagrees with `applicationId` is now a release blocker.
+
 ## 4.1 (2026-11-25)
 
 ### Added

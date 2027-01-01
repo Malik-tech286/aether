@@ -79,3 +79,10 @@ change will be reflected in the app's store listing.
 
 Questions or concerns: open an issue at
 https://github.com/Sanuu7/Aether/issues
+### Engineering Lab
+
+The lab reads the project the user has open and runs on the device. The one request it can make is
+an advisory lookup to osv.dev, which carries package names, versions and ecosystems and nothing else,
+and only after the user taps the button. Benchmark runs send the suite's own prompts to the model
+providers the user already configured, through the same connection and key the chat uses. The Test
+Lab's crash analysis reads pasted logcat text on the device and never uploads it.

@@ -771,6 +771,27 @@ private fun ReleasePage(container: AppContainer, workspace: com.aether.app.works
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var bumpPart by remember { mutableStateOf<BumpPart?>(null) }
+    var changelog by remember { mutableStateOf<String?>(null) }
+    val canRun = workspace?.let {
+        com.aether.app.engineeringlab.workspaces.WorkspaceCapabilities.resolve(
+            shellRoot = it.shellRoot,
+            sshRoot = (it as? com.aether.app.workspace.SshFs)?.root,
+            isSaf = it.isSaf,
+        ).available
+    } == true
+
+    fun generateChangelog() {
+        val fs = workspace ?: return
+        val current = report ?: return
+        busy = true
+        error = null
+        scope.launch {
+            runCatching { container.engineeringLab.releaseChangelog(fs, current.config) }
+                .onSuccess { changelog = it }
+                .onFailure { error = it.message ?: it.javaClass.simpleName }
+            busy = false
+        }
+    }
 
     fun scan() {
         val fs = workspace ?: return
@@ -795,6 +816,9 @@ private fun ReleasePage(container: AppContainer, workspace: com.aether.app.works
         ) {
             Button(onClick = { scan() }, enabled = workspace != null && !busy) {
                 Text(uiContext.getString(R.string.engineering_lab_release_scan))
+            }
+            OutlinedButton(onClick = { generateChangelog() }, enabled = canRun && report != null && !busy) {
+                Text(uiContext.getString(R.string.engineering_lab_release_changelog))
             }
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
         }
@@ -871,6 +895,63 @@ private fun ReleasePage(container: AppContainer, workspace: com.aether.app.works
                 color = if (current.ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
             current.checks.forEach { check -> ReleaseCheckRow(check) }
+            // Size is read from an APK the build already produced; without one the page says so
+            // instead of showing a number it does not have.
+            val apk = current.apkSize
+            Text(
+                uiContext.getString(R.string.engineering_lab_release_size),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (apk == null) {
+                Text(
+                    uiContext.getString(R.string.engineering_lab_release_no_apk),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    uiContext.getString(
+                        R.string.engineering_lab_release_apk_total,
+                        com.aether.app.engineeringlab.release.ApkSizeReport.human(apk.totalBytes),
+                        apk.entryCount,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                apk.byCategory.entries.sortedByDescending { it.value }.take(6).forEach { entry ->
+                    Text(
+                        entry.key + " · " + com.aether.app.engineeringlab.release.ApkSizeReport.human(entry.value) +
+                            " (" + (apk.share(entry.key) * 100).toInt() + "%)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                apk.largest.take(5).forEach { entry ->
+                    Text(
+                        entry.name + " · " + com.aether.app.engineeringlab.release.ApkSizeReport.human(entry.size),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AetherMono),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            changelog?.let { text ->
+                Text(
+                    uiContext.getString(R.string.engineering_lab_release_changelog_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text,
+                        Modifier.padding(10.dp),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AetherMono),
+                    )
+                }
+            }
             Text(
                 uiContext.getString(R.string.engineering_lab_release_bump),
                 style = MaterialTheme.typography.titleSmall,

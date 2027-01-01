@@ -66,4 +66,9 @@
     <string name="engineering_lab_tests_logcat_action">Analyze crashes</string>
     <string name="engineering_lab_tests_logcat_none">No FATAL EXCEPTION block was found in this text.</string>
     <string name="engineering_lab_tests_logcat_found">%1$d crash(es) found</string>
+    <string name="engineering_lab_release_changelog">Changelog</string>
+    <string name="engineering_lab_release_changelog_title">Release notes from git</string>
+    <string name="engineering_lab_release_size">APK size</string>
+    <string name="engineering_lab_release_no_apk">No built APK in this workspace yet. Run a build and scan again.</string>
+    <string name="engineering_lab_release_apk_total">%1$s in %2$d entries</string>
 </resources>
