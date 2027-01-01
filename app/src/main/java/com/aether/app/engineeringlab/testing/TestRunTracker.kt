@@ -20,10 +20,31 @@ enum class TestRunStatus {
  */
 object TestRunTracker {
 
-    /** Gradle's unit-test task for this module, with last run's reports cleared first. */
-    fun command(module: String = ":app"): String =
-        "rm -rf app/build/test-results/testDebugUnitTest && " +
-            "./gradlew $module:testDebugUnitTest --console=plain"
+    /**
+     * Gradle's unit-test task for [module], with last run's reports cleared first.
+     *
+     * The module is not assumed to be `:app`: a project can name it anything, and running the wrong
+     * task would report another module's tests.
+     */
+    fun command(module: String = ":app"): String {
+        val path = module.removePrefix(":").ifBlank { "app" }
+        return "rm -rf $path/build/test-results/testDebugUnitTest && " +
+            "./gradlew :$path:testDebugUnitTest --console=plain"
+    }
+
+    /** The module a test path belongs to: `app/src/test/...` means `:app`. */
+    fun moduleOf(testPaths: List<String>, fallback: String = ":app"): String {
+        val modules = testPaths.mapNotNull { path ->
+            val index = path.indexOf("/src/test/")
+            if (index <= 0) null else path.substring(0, index)
+        }.distinct()
+        return when {
+            modules.isEmpty() -> fallback
+            modules.size == 1 -> ":" + modules.first()
+            // More than one module has tests: run them all rather than guessing one.
+            else -> ""
+        }
+    }
 
     fun classify(
         exitCode: Int?,
@@ -38,6 +59,10 @@ object TestRunTracker {
         exitCode != null && exitCode != 0 -> TestRunStatus.FAILED
         else -> TestRunStatus.PASSED
     }
+
+    /** The Gradle task selector for [module]; an empty module means "every module". */
+    fun taskSelector(module: String): String =
+        if (module.isBlank()) "testDebugUnitTest" else ":$module:testDebugUnitTest"
 
     /** The one line the page shows; never says "passed" unless the run passed. */
     fun describe(status: TestRunStatus, summary: TestRunSummary?, exitCode: Int?): String = when (status) {

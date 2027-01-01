@@ -167,6 +167,20 @@ class TestLabTest {
     }
 
     @Test
+    fun `the test command follows the module that holds the tests`() {
+        assertTrue(TestRunTracker.command(":app").contains(":app:testDebugUnitTest"))
+        assertTrue(TestRunTracker.command(":launcher").contains("rm -rf launcher/build/test-results/testDebugUnitTest"))
+        assertEquals(":app", TestRunTracker.moduleOf(listOf("app/src/test/java/A.kt")))
+        assertEquals(":launcher", TestRunTracker.moduleOf(listOf("launcher/src/test/java/A.kt")))
+        assertEquals(":app", TestRunTracker.moduleOf(emptyList()))
+        assertEquals("two modules means run them all", "", TestRunTracker.moduleOf(
+            listOf("app/src/test/java/A.kt", "launcher/src/test/java/B.kt"),
+        ))
+        assertEquals("testDebugUnitTest", TestRunTracker.taskSelector(""))
+        assertEquals(":app:testDebugUnitTest", TestRunTracker.taskSelector("app"))
+    }
+
+    @Test
     fun `a run that fails to compile is not a green run`() {
         assertEquals(
             TestRunStatus.NO_RESULTS,

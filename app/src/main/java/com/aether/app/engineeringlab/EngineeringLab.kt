@@ -43,6 +43,7 @@ import com.aether.app.engineeringlab.supply.SupplyChainAuditor
 import com.aether.app.engineeringlab.supply.SupplyChainReport
 import com.aether.app.workspace.WorkspaceFs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -147,7 +148,11 @@ class EngineeringLab(
      * ecosystems only. The UI asks the user before calling it.
      */
     suspend fun checkAdvisories(report: SupplyChainReport): SupplyChainReport = withContext(Dispatchers.IO) {
-        val advisories = OsvClient { url, body -> postJson(url, body) }.query(report.inventory.dependencies)
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        val advisories = OsvClient { url, body ->
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            postJson(url, body)
+        }.query(report.inventory.dependencies)
         supplyAuditor.audit(report.inventory, advisories)
     }
 
@@ -258,9 +263,10 @@ class EngineeringLab(
     suspend fun runUnitTests(fs: WorkspaceFs): TestLabSnapshot = withContext(Dispatchers.IO) {
         val discovered = discoverTests(fs)
         val runId = "run-" + System.currentTimeMillis()
+        val module = TestRunTracker.moduleOf(discovered.unitTestFiles)
         // The command clears last run's reports first, so anything read afterwards was written by
         // this run; the outcome itself comes from TestRunTracker, not from the files alone.
-        val result = runShell(fs, TestRunTracker.command())
+        val result = runShell(fs, TestRunTracker.command(module.ifBlank { ":app" }))
         val output = result.rawOutput + "\n" + result.rawStderr
         val summaries = ArrayList<TestRunSummary>()
         val directory = runCatching { fs.resolve("app/build/test-results/testDebugUnitTest") }.getOrNull()
