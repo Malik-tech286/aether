@@ -131,6 +131,48 @@ class ManifestAnalyzerTest {
     }
 
     @Test
+    fun `a documents provider guarded by MANAGE_DOCUMENTS is not a high finding`() {
+        val text = """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                <application android:allowBackup="false">
+                    <provider android:name=".workspace.WorkspaceDocumentsProvider"
+                        android:authorities="com.aether.app.workspace.documents"
+                        android:exported="true"
+                        android:grantUriPermissions="true"
+                        android:permission="android.permission.MANAGE_DOCUMENTS">
+                        <intent-filter>
+                            <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+                        </intent-filter>
+                    </provider>
+                </application>
+            </manifest>
+        """.trimIndent()
+
+        val finding = findings(text = text).first { it.ruleId == "manifest.provider_uri_grants" }
+
+        assertEquals("only the system holds MANAGE_DOCUMENTS", Severity.INFORMATIONAL, finding.severity)
+        assertTrue(finding.title.contains("system-guarded"))
+        assertTrue(finding.remediation.contains("DocumentsProvider"))
+    }
+
+    @Test
+    fun `an exported component guarded by a signature permission is not reported as unguarded`() {
+        val text = """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                <application android:allowBackup="false">
+                    <service android:name=".SyncService" android:exported="true"
+                        android:permission="com.aether.permission.SYNC" />
+                    <receiver android:name=".AdminReceiver" android:exported="true"
+                        android:permission="android.permission.BIND_DEVICE_ADMIN" />
+                </application>
+            </manifest>
+        """.trimIndent()
+
+        val unguarded = findings(text = text).filter { it.ruleId == "manifest.exported_without_permission" }
+        assertTrue("a permission guard is a guard: ${unguarded.map { it.evidence }}", unguarded.isEmpty())
+    }
+
+    @Test
     fun `every finding carries a file and a remediation`() {
         val all = findings()
         assertNotNull(all)

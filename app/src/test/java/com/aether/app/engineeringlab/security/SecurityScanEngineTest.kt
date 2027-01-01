@@ -154,6 +154,29 @@ class SecurityScanEngineTest {
     }
 
     @Test
+    fun `the scanner's own rule files can be left out of a scan`() {
+        val source = MapSource(
+            mapOf(
+                "app/src/main/java/com/aether/app/engineeringlab/security/NetworkAudit.kt" to
+                    """val r = Regex(""" + "\"\"\"" + """ALLOW_ALL_HOSTNAME_VERIFIER""" + "\"\"\"" + """)""",
+                "app/src/main/java/com/aether/app/Real.kt" to
+                    """val url = "http://api.aether.example/v1"""",
+            ),
+        )
+
+        val withRules = SecurityScanEngine(source).scan()
+        val withoutRules = SecurityScanEngine(
+            source,
+            excludePathFragments = setOf("com/aether/app/engineeringlab/security/"),
+        ).scan()
+
+        assertTrue(withRules.findings.any { it.file.contains("engineeringlab/security") })
+        assertEquals(1, withoutRules.filesScanned)
+        assertTrue(withoutRules.findings.none { it.file.contains("engineeringlab/security") })
+        assertTrue(withoutRules.findings.any { it.file == "app/src/main/java/com/aether/app/Real.kt" })
+    }
+
+    @Test
     fun `a missing directory yields an empty report rather than an exception`() {
         val report = SecurityScanEngine(DirectorySource(File(folder.root, "does-not-exist"))).scan()
         assertEquals(0, report.filesScanned)

@@ -163,6 +163,37 @@ class ManifestAnalyzer(private val permissions: PermissionCatalog = PermissionCa
         )
     }
 
+    /**
+     * Permissions that only the platform or a signature-matched app can hold. An exported component
+     * guarded by one of these is not reachable by an ordinary third-party app, so reporting it as an
+     * unguarded exported component is a false positive - the exact noise that makes a security
+     * report get ignored. `MANAGE_DOCUMENTS` in particular is the standard guard for a
+     * DocumentsProvider, whose whole purpose is to be exported.
+     */
+    private val systemHeldPermissions = setOf(
+        "android.permission.MANAGE_DOCUMENTS",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE",
+        "android.permission.BIND_DEVICE_ADMIN",
+        "android.permission.BIND_JOB_SERVICE",
+        "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+        "android.permission.BIND_INPUT_METHOD",
+        "android.permission.BIND_VPN_SERVICE",
+        "android.permission.BIND_WALLPAPER",
+        "android.permission.BIND_CHOOSER_TARGET_SERVICE",
+        "android.permission.BIND_CARRIER_SERVICES",
+        "android.permission.BIND_TELECOM_CONNECTION_SERVICE",
+        "android.permission.DUMP",
+        "android.permission.INSTALL_PACKAGES",
+        "android.permission.READ_LOGS",
+    )
+
+    private fun isSystemHeld(permission: String?): Boolean {
+        val value = permission?.trim() ?: return false
+        if (value in systemHeldPermissions) return true
+        // Every BIND_* permission is signature-level by definition.
+        return value.substringAfterLast('.').startsWith("BIND_")
+    }
+
     private fun componentFindings(path: String, component: Component, findings: MutableList<Finding>) {
         val label = "${component.tag} ${component.name}"
         if (component.exported == true) {
@@ -180,15 +211,20 @@ class ManifestAnalyzer(private val permissions: PermissionCatalog = PermissionCa
                 )
             }
             if (component.tag == "provider" && component.grantUriPermissions) {
+                val systemGuarded = isSystemHeld(component.permission)
                 findings += Finding(
                     ruleId = "manifest.provider_uri_grants",
-                    title = "Exported provider grants URI permissions",
-                    severity = Severity.HIGH,
+                    title = if (systemGuarded) "Exported provider grants URI permissions (system-guarded)" else "Exported provider grants URI permissions",
+                    severity = if (systemGuarded) Severity.INFORMATIONAL else Severity.HIGH,
                     category = SecurityCategory.MANIFEST,
                     file = path,
                     line = component.line,
-                    evidence = "<provider android:name=\"${component.name}\" android:grantUriPermissions=\"true\">",
-                    remediation = "Restrict grantUriPermissions with android:pathPermission or a <grant-uri-permission> subset; a blanket grant lets a caller read any file the provider serves.",
+                    evidence = "<provider android:name=\"${component.name}\" android:grantUriPermissions=\"true\" android:permission=\"${component.permission}\">",
+                    remediation = if (systemGuarded) {
+                        "This is the standard pattern for a DocumentsProvider: only the system holds ${component.permission}, and URI grants are how the picker hands out access. Keep the provider's own path checks in place."
+                    } else {
+                        "Restrict grantUriPermissions with android:pathPermission or a <grant-uri-permission> subset; a blanket grant lets a caller read any file the provider serves."
+                    },
                     confidence = Confidence.CONFIRMED,
                 )
             }

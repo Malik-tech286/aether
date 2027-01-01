@@ -65,7 +65,9 @@ class NetworkAudit {
             id = "network.ssl_disable_verification",
             title = "SSL verification explicitly disabled",
             severity = Severity.CRITICAL,
-            pattern = Regex("""setDefaultHostnameVerifier|setSSLSocketFactory\s*\(|TrustAllCerts|NoopHostnameVerifier"""),
+            // setSSLSocketFactory is covered by the custom trust manager rule below; matching it here
+            // too produced two findings for one line.
+            pattern = Regex("""setDefaultHostnameVerifier|TrustAllCerts|NoopHostnameVerifier"""),
             remediation = "Remove the global override. A process-wide trust-all setting affects every HTTPS call the app makes, not just the one being debugged.",
         ),
     )

@@ -93,7 +93,12 @@ class EngineeringLab(
 
     suspend fun scanSecurity(fs: WorkspaceFs): ScanReport = withContext(Dispatchers.IO) {
         securityProgress.value = 0
-        val report = SecurityScanEngine(WorkspaceProjectSource(fs)).scan { scanned ->
+        // The scanner's own rule tables are patterns, not secrets; excluding the lab's package keeps
+        // the report about the user's project instead of about the detector.
+        val report = SecurityScanEngine(
+            WorkspaceProjectSource(fs),
+            excludePathFragments = setOf("com/aether/app/engineeringlab/security/"),
+        ).scan { scanned ->
             securityProgress.value = scanned
         }
         summary.value = summary.value.copy(

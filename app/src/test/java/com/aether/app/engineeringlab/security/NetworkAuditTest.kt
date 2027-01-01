@@ -86,6 +86,17 @@ class NetworkAuditTest {
     }
 
     @Test
+    fun `an ssl socket factory is reported once, not twice`() {
+        val file = SourceFile(
+            "Tls.kt",
+            "builder.sslSocketFactory(factory, trustManager)",
+        )
+        val findings = audit.scan(file)
+        assertEquals("one line must not produce two findings", 1, findings.size)
+        assertEquals("network.custom_trust_manager", findings.first().ruleId)
+    }
+
+    @Test
     fun `non source files are skipped`() {
         val file = SourceFile("docs/notes.md", "http://api.aether.example")
         assertTrue(audit.scan(file).isEmpty())

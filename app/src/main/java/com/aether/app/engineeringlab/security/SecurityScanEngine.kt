@@ -11,6 +11,12 @@ class SecurityScanEngine(
     private val rules: List<SecretRule> = SecretRules.all,
     private val permissions: PermissionCatalog = PermissionCatalog,
     private val clock: () -> Long = { System.currentTimeMillis() },
+    /**
+     * Path fragments to leave out. A scanner's own rule table is a list of the patterns it looks for,
+     * so scanning itself reports its rules as findings; excluding the package that holds them keeps
+     * the report about the project. Empty by default, so a caller that wants everything gets it.
+     */
+    private val excludePathFragments: Set<String> = emptySet(),
 ) {
 
     fun scan(onProgress: ((scanned: Int) -> Unit)? = null): ScanReport {
@@ -25,6 +31,7 @@ class SecurityScanEngine(
         var filesScanned = 0
 
         for (file in source.files()) {
+            if (excludePathFragments.any { file.path.contains(it) }) continue
             filesScanned++
             if (file.path.endsWith("AndroidManifest.xml")) {
                 findings += manifestAnalyzer.analyze(file.path, file.text)
