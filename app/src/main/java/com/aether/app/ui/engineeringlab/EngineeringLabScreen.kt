@@ -948,6 +948,13 @@ private fun ReleaseCheckRow(check: ReleaseCheck) {
 @Composable
 private fun WorkspacesPage(container: AppContainer, workspace: com.aether.app.workspace.WorkspaceFs?) {
     val uiContext = androidx.compose.ui.platform.LocalContext.current
+    val access = workspace?.let {
+        com.aether.app.engineeringlab.workspaces.WorkspaceCapabilities.resolve(
+            shellRoot = it.shellRoot,
+            sshRoot = (it as? com.aether.app.workspace.SshFs)?.root,
+            isSaf = it.isSaf,
+        )
+    }
     val scope = rememberCoroutineScope()
     var states by remember { mutableStateOf<List<WorktreeState>?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -995,10 +1002,10 @@ private fun WorkspacesPage(container: AppContainer, workspace: com.aether.app.wo
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Button(onClick = { refresh() }, enabled = workspace != null && !busy) {
+            Button(onClick = { refresh() }, enabled = access?.available == true && !busy) {
                 Text(uiContext.getString(R.string.engineering_lab_workspaces_refresh))
             }
-            OutlinedButton(onClick = { creating = true }, enabled = workspace != null && !busy) {
+            OutlinedButton(onClick = { creating = true }, enabled = access?.available == true && !busy) {
                 Text(uiContext.getString(R.string.engineering_lab_workspaces_create))
             }
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -1010,6 +1017,15 @@ private fun WorkspacesPage(container: AppContainer, workspace: com.aether.app.wo
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
+        }
+        if (access != null && !access.available) {
+            Text(
+                access.reason.orEmpty(),
+                Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@Column
         }
         val current = states
         if (current == null) {
@@ -1353,6 +1369,13 @@ private fun ModelEvalPage(container: AppContainer) {
 @Composable
 private fun TestLabPage(container: AppContainer, workspace: com.aether.app.workspace.WorkspaceFs?) {
     val uiContext = androidx.compose.ui.platform.LocalContext.current
+    val canRun = workspace?.let {
+        com.aether.app.engineeringlab.workspaces.WorkspaceCapabilities.resolve(
+            shellRoot = it.shellRoot,
+            sshRoot = (it as? com.aether.app.workspace.SshFs)?.root,
+            isSaf = it.isSaf,
+        ).available
+    } == true
     val scope = rememberCoroutineScope()
     var snapshot by remember { mutableStateOf<TestLabSnapshot?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -1394,7 +1417,7 @@ private fun TestLabPage(container: AppContainer, workspace: com.aether.app.works
             OutlinedButton(onClick = { discover() }, enabled = workspace != null && !busy) {
                 Text(uiContext.getString(R.string.engineering_lab_tests_discover))
             }
-            Button(onClick = { runTests() }, enabled = workspace != null && !busy) {
+            Button(onClick = { runTests() }, enabled = canRun && !busy) {
                 Text(uiContext.getString(R.string.engineering_lab_tests_run))
             }
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -1405,6 +1428,14 @@ private fun TestLabPage(container: AppContainer, workspace: com.aether.app.works
                 Modifier.padding(horizontal = 16.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (!canRun && workspace != null) {
+            Text(
+                uiContext.getString(R.string.engineering_lab_tests_no_shell),
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         val current = snapshot

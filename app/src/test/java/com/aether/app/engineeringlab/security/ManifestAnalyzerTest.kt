@@ -100,6 +100,24 @@ class ManifestAnalyzerTest {
     }
 
     @Test
+    fun `permission severities follow what the permission can do`() {
+        assertEquals(Severity.HIGH, PermissionCatalog.lookup("android.permission.PROCESS_OUTGOING_CALLS")?.severity)
+        assertEquals(Severity.HIGH, PermissionCatalog.lookup("android.permission.CAPTURE_AUDIO_OUTPUT")?.severity)
+        assertEquals(Severity.MEDIUM, PermissionCatalog.lookup("android.permission.ANSWER_PHONE_CALLS")?.severity)
+        assertEquals(Severity.MEDIUM, PermissionCatalog.lookup("android.permission.ACCESS_MEDIA_LOCATION")?.severity)
+        assertEquals(Severity.LOW, PermissionCatalog.lookup("android.permission.NFC")?.severity)
+        assertNull("INTERNET is not a sensitive permission", PermissionCatalog.lookup("android.permission.INTERNET"))
+        assertNull(PermissionCatalog.lookup("android.permission.VIBRATE"))
+        val declared = PermissionCatalog.declaredDangerous(listOf(
+            "android.permission.CAMERA",
+            "android.permission.NFC",
+            "android.permission.INTERNET",
+        ))
+        assertEquals("INTERNET is normal and must not be listed", 2, declared.size)
+        assertEquals(setOf("android.permission.CAMERA", "android.permission.NFC"), declared.map { it.name }.toSet())
+    }
+
+    @Test
     fun `a manifest without a network security config says so once`() {
         val text = """
             <manifest xmlns:android="http://schemas.android.com/apk/res/android">

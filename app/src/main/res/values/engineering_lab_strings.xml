@@ -60,4 +60,5 @@
     <string name="engineering_lab_tests_found">%1$d unit test files · %2$d instrumentation test files</string>
     <string name="engineering_lab_tests_result">%1$d passed · %2$d failed · %3$d skipped · %4$d ms</string>
     <string name="engineering_lab_tests_diagnostics">Build diagnostics: %1$d</string>
+    <string name="engineering_lab_tests_no_shell">This workspace has no shell, so tests cannot run here. Discovery still works.</string>
 </resources>
