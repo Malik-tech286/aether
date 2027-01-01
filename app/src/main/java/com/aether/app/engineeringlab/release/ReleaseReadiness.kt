@@ -198,6 +198,19 @@ object ReleaseReadiness {
             )
         }
 
+        val manifestPackage = config.manifestPackage
+        if (manifestPackage != null && config.applicationId != null && manifestPackage != config.applicationId) {
+            add(
+                "release.manifest_package_mismatch",
+                "Manifest package differs from applicationId",
+                Severity.HIGH,
+                "AndroidManifest.xml declares package \"$manifestPackage\" while applicationId is " +
+                    "\"${config.applicationId}\". The manifest package names the R class and the component " +
+                    "classes, so a build that disagrees with it ships components under the wrong id.",
+                "Remove the package attribute (AGP uses namespace) or make it match applicationId.",
+            )
+        }
+
         if (config.targetSdk != null && config.compileSdk != null && config.targetSdk < config.compileSdk) {
             add(
                 "release.target_below_compile",

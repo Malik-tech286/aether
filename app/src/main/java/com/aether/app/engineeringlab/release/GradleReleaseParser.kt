@@ -23,6 +23,8 @@ data class ReleaseConfig(
     val defaultConfig: Map<String, GradleAssignment>,
     val hasReleaseBlock: Boolean,
     val hasDebugBlock: Boolean,
+    /** The `package` attribute of the module's manifest, when it still declares one. */
+    val manifestPackage: String? = null,
 ) {
     /** The assignment a release build reads for [key]: the release block wins over defaultConfig. */
     fun defaultConfigAssignment(key: String): GradleAssignment? = release[key] ?: defaultConfig[key]

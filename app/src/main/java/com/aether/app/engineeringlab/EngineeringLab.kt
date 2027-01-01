@@ -175,13 +175,22 @@ class EngineeringLab(
      * written, signed or built, so it is safe to run at any time.
      */
     suspend fun scanRelease(fs: WorkspaceFs): ReleaseReport = withContext(Dispatchers.IO) {
-        val buildFiles = WorkspaceProjectSource(fs).files()
-            .filter { it.path.endsWith("build.gradle.kts") || it.path.endsWith("build.gradle") }
-            .toList()
+        val files = WorkspaceProjectSource(fs).files().toList()
+        val buildFiles = files.filter { it.path.endsWith("build.gradle.kts") || it.path.endsWith("build.gradle") }
         val module = buildFiles.firstOrNull { it.text.contains("com.android.application") }
             ?: buildFiles.firstOrNull()
             ?: error("No Gradle build file was found in this workspace.")
+        // The manifest is read too: the package it still declares has to agree with applicationId, and
+        // that is a cross-system fact neither the build script nor the manifest shows on its own.
+        val moduleDirectory = module.path.substringBeforeLast('/', "")
+        val manifest = files
+            .filter { it.path.endsWith("src/main/AndroidManifest.xml") }
+            .sortedBy { if (it.path.startsWith(moduleDirectory)) 0 else 1 }
+            .firstOrNull()
+        val manifestPackage = manifest?.text
+            ?.let { Regex("""package\s*=\s*"([^"]+)"""").find(it)?.groupValues?.get(1) }
         val config = GradleReleaseParser.parse(module.path, module.text)
+            .copy(manifestPackage = manifestPackage)
         val checks = ReleaseReadiness.check(config)
         summary.value = summary.value.copy(releaseBlocking = checks.count {
             it.severity == com.aether.app.engineeringlab.security.Severity.CRITICAL ||
