@@ -24,7 +24,11 @@ interface ModelCaller {
  * A failed call is recorded as a failed attempt rather than aborting the run: a model that times out
  * on one task is a result, and dropping it would flatter the ranking.
  */
-class EvaluationRunner(private val caller: ModelCaller) {
+class EvaluationRunner(
+    private val caller: ModelCaller,
+    /** How long one model call may take. A provider that never answers must not stall the run. */
+    private val callTimeoutMs: Long = DEFAULT_CALL_TIMEOUT_MS,
+) {
 
     suspend fun run(
         models: List<ModelTarget>,
@@ -39,7 +43,11 @@ class EvaluationRunner(private val caller: ModelCaller) {
         for (model in models) {
             for (task in tasks) {
                 val outcome = try {
-                    caller.call(model, task.prompt)
+                    kotlinx.coroutines.withTimeout(callTimeoutMs) { caller.call(model, task.prompt) }
+                } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
+                    // A call that never returns is a failed attempt, not a stuck screen: record it and
+                    // carry on with the next task.
+                    CallOutcome(ok = false, error = "No answer within " + (callTimeoutMs / 1000) + " s.")
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     // A cancelled run is not a failed model: rethrow so the loop stops and the
                     // caller's request is cancelled instead of being recorded as an error.
@@ -62,6 +70,10 @@ class EvaluationRunner(private val caller: ModelCaller) {
             }
         }
         return EvaluationReport(attempts, started, clock())
+    }
+
+    companion object {
+        const val DEFAULT_CALL_TIMEOUT_MS = 120_000L
     }
 }
 
@@ -174,8 +186,13 @@ object Ranking {
     fun rank(metrics: List<ModelMetrics>): List<Weighted> {
         if (metrics.isEmpty()) return emptyList()
         val maxLatency = metrics.map { it.averageLatencyMs }.filter { it > 0 }.maxOrNull() ?: 0.0
-        val costs = metrics.mapNotNull { it.estimatedCostUsd }
-        val maxCost = costs.maxOrNull() ?: 0.0
+        val costs = metrics.mapNotNull { it.estimatedCostUsd }.sorted()
+        val maxCost = costs.lastOrNull() ?: 0.0
+        // Dropping the cost component for a model whose price is unknown would divide its score by a
+        // smaller denominator and rank it above a priced model on identical quality. The unknown price
+        // is therefore charged at the median of the known prices: it keeps the denominator whole and
+        // neither rewards nor punishes the gap.
+        val medianCost = if (costs.isEmpty()) null else costs[costs.size / 2]
         val weights = mapOf("quality" to 0.5, "success" to 0.2, "latency" to 0.15, "cost" to 0.15)
         val scored = metrics.map { entry ->
             val components = LinkedHashMap<String, Double>()
@@ -184,9 +201,9 @@ object Ranking {
             if (maxLatency > 0 && entry.averageLatencyMs > 0) {
                 components["latency"] = (1.0 - entry.averageLatencyMs / maxLatency) * weights.getValue("latency")
             }
-            val cost = entry.estimatedCostUsd
+            val cost = entry.estimatedCostUsd ?: medianCost
             if (cost != null && maxCost > 0) {
-                components["cost"] = (1.0 - cost / maxCost) * weights.getValue("cost")
+                components["cost"] = ((1.0 - cost / maxCost) * weights.getValue("cost")).coerceAtLeast(0.0)
             }
             // Scores are compared across models, so a model missing a metric must not be scored on a
             // smaller denominator: divide by the weight that was actually available.

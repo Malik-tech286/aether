@@ -191,7 +191,7 @@ class EvaluationLabTest {
     }
 
     @Test
-    fun `a model missing a metric is not scored on a smaller denominator`() {
+    fun `an unknown price is charged at the median instead of dropped`() {
         val expensive = ModelMetrics(ModelTarget("a", "A", "p"), 5, 5, 50.0, 1_000.0, 1.0, 100, 100, 1.0)
         val unknownCost = ModelMetrics(ModelTarget("b", "B", "p"), 5, 5, 50.0, 1_000.0, 1.0, null, null, null)
 
@@ -200,13 +200,11 @@ class EvaluationLabTest {
 
         assertEquals(2, ranked.size)
         assertTrue(ranked.all { it.score in 0.0..1.0 })
-        // The model with no cost data is scored on the metrics it does have, so it is neither
-        // punished for the missing number nor handed the best possible cost.
-        assertTrue(
-            "unknown cost must not score below a known worst-case cost",
-            byModel.getValue("p/b").score >= byModel.getValue("p/a").score,
-        )
-        assertFalse(byModel.getValue("p/b").components.containsKey("cost"))
+        // Dropping the component would divide the unknown-price model by a smaller denominator and
+        // rank it above an identical priced model. It is charged the median price instead, so the
+        // cost component exists for both and identical models score identically.
+        assertTrue(byModel.getValue("p/b").components.containsKey("cost"))
+        assertEquals(byModel.getValue("p/a").score, byModel.getValue("p/b").score, 1e-9)
     }
 
     @Test
@@ -215,5 +213,50 @@ class EvaluationLabTest {
         val empty = EvaluationReport(emptyList(), 0, 10)
         assertTrue(Ranking.metrics(empty).isEmpty())
         assertEquals(10, empty.durationMillis)
+    }
+
+    @Test
+    fun `a call that never answers is recorded as a failed attempt`() = runBlocking {
+        val slow = object : ModelCaller {
+            override suspend fun call(model: ModelTarget, prompt: String): CallOutcome {
+                kotlinx.coroutines.delay(2_000)
+                return CallOutcome(ok = true, text = "late", latencyMs = 2_000)
+            }
+        }
+        val model = ModelTarget(id = "gpt-5.1-mini", label = "slow", providerId = "p")
+        val report = EvaluationRunner(slow, callTimeoutMs = 60).run(listOf(model), listOf(task))
+
+        assertEquals(1, report.attempts.size)
+        assertFalse(report.attempts.first().ok)
+        assertTrue(report.attempts.first().error.orEmpty().contains("No answer within"))
+    }
+
+    @Test
+    fun `a model with no known price does not outrank a priced model`() {
+        val priced = ModelTarget(id = "gpt-5.1-mini", label = "priced", providerId = "p")
+        val unknown = ModelTarget(id = "mystery-local", label = "unknown price", providerId = "p")
+        fun attempt(model: ModelTarget) = Attempt(
+            model = model,
+            task = task,
+            ok = true,
+            text = goodAnswer,
+            latencyMs = 500,
+            inputTokens = 1_000,
+            outputTokens = 1_000,
+        )
+        val report = EvaluationReport(
+            attempts = listOf(attempt(priced), attempt(unknown)),
+            startedAtMillis = 0,
+            finishedAtMillis = 1,
+        )
+        val ranked = Ranking.rank(Ranking.metrics(report))
+
+        assertEquals(2, ranked.size)
+        assertEquals(
+            "an unknown price must not buy a ranking advantage",
+            ranked[0].score,
+            ranked[1].score,
+            1e-9,
+        )
     }
 }

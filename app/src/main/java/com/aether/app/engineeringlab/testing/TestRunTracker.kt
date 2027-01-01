@@ -27,20 +27,38 @@ object TestRunTracker {
      * task would report another module's tests.
      */
     fun command(module: String = ":app"): String {
-        val path = module.removePrefix(":").ifBlank { "app" }
-        return "rm -rf $path/build/test-results/testDebugUnitTest && " +
-            "./gradlew :$path:testDebugUnitTest --console=plain"
+        // Clearing only `app`'s directory would leave another module's last-run XML in place, which is
+        // exactly how a stale green result gets shown. An empty module means "every module", so the
+        // clear covers every results directory the tree has.
+        val clear = if (module.isBlank()) {
+            "find . -type d -path '*/build/test-results/testDebugUnitTest' -prune -exec rm -rf {} +"
+        } else {
+            "rm -rf " + module.removePrefix(":").replace(':', '/').ifBlank { "app" } +
+                "/build/test-results/testDebugUnitTest"
+        }
+        return clear + " && ./gradlew " + taskSelector(module) + " --console=plain"
+    }
+
+    /** Every module that has unit tests, as Gradle paths: `app/src/test/...` gives `:app`. */
+    fun modulesOf(testPaths: List<String>): List<String> = testPaths.mapNotNull { path ->
+        val index = path.indexOf("/src/test/")
+        if (index <= 0) null else ":" + path.substring(0, index).replace('/', ':')
+    }.distinct().sorted()
+
+    /** Where the test task writes JUnit XML for [modules], relative to the workspace root. */
+    fun resultDirectories(modules: List<String>): List<String> {
+        val paths = modules.map { it.removePrefix(":") }.filter { it.isNotBlank() }
+        return (if (paths.isEmpty()) listOf("app") else paths)
+            .map { it.replace(':', '/') + "/build/test-results/testDebugUnitTest" }
+            .distinct()
     }
 
     /** The module a test path belongs to: `app/src/test/...` means `:app`. */
     fun moduleOf(testPaths: List<String>, fallback: String = ":app"): String {
-        val modules = testPaths.mapNotNull { path ->
-            val index = path.indexOf("/src/test/")
-            if (index <= 0) null else path.substring(0, index)
-        }.distinct()
+        val modules = modulesOf(testPaths)
         return when {
             modules.isEmpty() -> fallback
-            modules.size == 1 -> ":" + modules.first()
+            modules.size == 1 -> modules.first()
             // More than one module has tests: run them all rather than guessing one.
             else -> ""
         }
@@ -61,8 +79,11 @@ object TestRunTracker {
     }
 
     /** The Gradle task selector for [module]; an empty module means "every module". */
-    fun taskSelector(module: String): String =
-        if (module.isBlank()) "testDebugUnitTest" else ":$module:testDebugUnitTest"
+    fun taskSelector(module: String): String {
+        // A Gradle task path keeps the project separators: `:core:data:testDebugUnitTest`.
+        val path = module.removePrefix(":")
+        return if (path.isBlank()) "testDebugUnitTest" else ":$path:testDebugUnitTest"
+    }
 
     /** The one line the page shows; never says "passed" unless the run passed. */
     fun describe(status: TestRunStatus, summary: TestRunSummary?, exitCode: Int?): String = when (status) {

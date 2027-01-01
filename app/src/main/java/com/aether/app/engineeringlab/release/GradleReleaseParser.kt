@@ -46,7 +46,28 @@ object GradleReleaseParser {
 
     private val assignment = Regex("""^\s*([A-Za-z_][A-Za-z0-9_.]*)\s*=\s*(.+?)\s*$""")
     private val blockOpen = Regex("""^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\{\s*$""")
+    /** `create("release") {` and `getByName("release") {` open a block named by their string argument. */
+    private val callBlockOpen = Regex("""^\s*[A-Za-z_][A-Za-z0-9_]*\s*\(\s*"([^"]+)"\s*\)\s*\{\s*$""")
     private val dslCall = Regex("""^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\((.*)\)\s*$""")
+    /**
+     * Groovy build scripts assign without `=` (`versionCode 46`). Only keys the release checks read are
+     * accepted in that form, so a stray method call is never mistaken for an assignment.
+     */
+    private val groovyAssignment = Regex("""^\s*([A-Za-z_][A-Za-z0-9_.]*)\s+([^=].*?)\s*$""")
+    private val keyAliases = mapOf(
+        "minSdkVersion" to "minSdk",
+        "targetSdkVersion" to "targetSdk",
+        "compileSdkVersion" to "compileSdk",
+        "minifyEnabled" to "isMinifyEnabled",
+        "shrinkResources" to "isShrinkResources",
+        "debuggable" to "isDebuggable",
+    )
+    private val groovyKeys = setOf(
+        "versionCode", "versionName", "minSdk", "minSdkVersion", "targetSdk", "targetSdkVersion",
+        "compileSdk", "compileSdkVersion", "applicationId", "namespace", "applicationIdSuffix",
+        "signingConfig", "minifyEnabled", "isMinifyEnabled", "shrinkResources", "isShrinkResources",
+        "debuggable", "isDebuggable",
+    )
 
     fun parse(path: String, text: String): ReleaseConfig {
         val assignments = ArrayList<GradleAssignment>()
@@ -54,20 +75,28 @@ object GradleReleaseParser {
         text.lines().forEachIndexed { index, raw ->
             val line = raw.substringBefore("//").trim()
             if (line.isEmpty()) return@forEachIndexed
+            // A closing line can close more than one block (`} }`), so every brace counts.
+            val closes = line.takeWhile { it == '}' || it.isWhitespace() }.count { it == '}' }
+            if (closes > 0) {
+                repeat(closes) { if (stack.isNotEmpty()) stack.removeLast() }
+                if (line.length <= closes) return@forEachIndexed
+            }
+            val body = line.trimStart('}', ' ', '\t')
             when {
-                line == "}" || line.startsWith("}") -> {
-                    if (stack.isNotEmpty()) stack.removeLast()
-                }
-                blockOpen.matches(line) -> {
-                    val name = blockOpen.find(line)!!.groupValues[1]
-                    stack.addLast(name)
-                }
+                body.isEmpty() -> return@forEachIndexed
+                blockOpen.matches(body) -> stack.addLast(blockOpen.find(body)!!.groupValues[1])
+                callBlockOpen.matches(body) -> stack.addLast(callBlockOpen.find(body)!!.groupValues[1])
                 else -> {
-                    val match = assignment.find(line)
-                    if (match != null) {
+                    val match = assignment.find(body)
+                    val groovy = if (match == null) groovyAssignment.find(body) else null
+                    val key = match?.groupValues?.get(1) ?: groovy?.groupValues?.get(1)
+                    val value = match?.groupValues?.get(2) ?: groovy?.groupValues?.get(2)
+                    if (key != null && value != null && (match != null || key in groovyKeys)) {
                         assignments += GradleAssignment(
-                            key = match.groupValues[1],
-                            value = match.groupValues[2].trim().trim('"'),
+                            // Groovy spells some keys differently from the Kotlin DSL; both mean the
+                            // same build setting, so they are stored under one name.
+                            key = keyAliases[key] ?: key,
+                            value = value.trim().trim('"'),
                             line = index + 1,
                             blockPath = stack.toList(),
                         )
@@ -85,7 +114,8 @@ object GradleReleaseParser {
         val releaseBlock = assignments.filter { it.blockPath.lastOrNull() == "release" }
         val debugBlock = assignments.filter { it.blockPath.lastOrNull() == "debug" }
         val hasRelease = assignments.any { it.blockPath.lastOrNull() == "release" } ||
-            text.contains("release {")
+            Regex("""(?m)^\s*release\s*\{""").containsMatchIn(text) ||
+            Regex("""create\(\s*"release"\s*\)\s*\{""").containsMatchIn(text)
 
         return ReleaseConfig(
             sourceFile = path,

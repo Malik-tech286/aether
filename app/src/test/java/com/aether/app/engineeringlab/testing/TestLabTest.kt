@@ -222,4 +222,41 @@ class TestLabTest {
         assertFalse(snapshot.hasTests)
         assertTrue(snapshot.notes.any { it.contains("No unit or instrumentation test sources") })
     }
+
+    @Test
+    fun `a multi-module project runs and reads every module`() {
+        val paths = listOf(
+            "app/src/test/java/com/aether/app/AppTest.kt",
+            "core/data/src/test/java/com/aether/core/DataTest.kt",
+            "app/src/main/java/com/aether/app/Main.kt",
+        )
+        assertEquals(listOf(":app", ":core:data"), TestRunTracker.modulesOf(paths))
+        // Two modules: run the whole task, not one module's task.
+        assertEquals("", TestRunTracker.moduleOf(paths))
+        val command = TestRunTracker.command("")
+        assertTrue(command.contains("find . -type d -path '*/build/test-results/testDebugUnitTest'"))
+        assertTrue(command.contains("./gradlew testDebugUnitTest --console=plain"))
+        assertFalse("a multi-module run must not be narrowed to :app", command.contains(":app:testDebugUnitTest"))
+        assertEquals(
+            listOf("app/build/test-results/testDebugUnitTest", "core/data/build/test-results/testDebugUnitTest"),
+            TestRunTracker.resultDirectories(TestRunTracker.modulesOf(paths)),
+        )
+    }
+
+    @Test
+    fun `a single module clears and reads only its own results`() {
+        val paths = listOf("core/data/src/test/java/com/aether/core/DataTest.kt")
+        assertEquals(":core:data", TestRunTracker.moduleOf(paths))
+        val command = TestRunTracker.command(":core:data")
+        assertTrue(command.startsWith("rm -rf core/data/build/test-results/testDebugUnitTest && "))
+        assertTrue(command.contains("./gradlew :core:data:testDebugUnitTest"))
+        assertFalse(command.contains("find ."))
+        assertEquals(listOf("core/data/build/test-results/testDebugUnitTest"), TestRunTracker.resultDirectories(listOf(":core:data")))
+    }
+
+    @Test
+    fun `a project without test paths falls back to app`() {
+        assertEquals(":app", TestRunTracker.moduleOf(emptyList()))
+        assertEquals(listOf("app/build/test-results/testDebugUnitTest"), TestRunTracker.resultDirectories(emptyList()))
+    }
 }

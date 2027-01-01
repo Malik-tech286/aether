@@ -237,4 +237,87 @@ class ReleaseManagerTest {
         val ids = ReleaseReadiness.check(config(text)).map { it.id }
         assertTrue(ids.contains("release.no_release_block"))
     }
+
+    @Test
+    fun `a groovy build script is read with the same checks`() {
+        val groovy = """
+            android {
+                compileSdkVersion 36
+                defaultConfig {
+                    applicationId "com.example.groovy"
+                    minSdkVersion 24
+                    targetSdkVersion 34
+                    versionCode 7
+                    versionName "1.2"
+                }
+                buildTypes {
+                    release {
+                        minifyEnabled true
+                        shrinkResources true
+                        signingConfig signingConfigs.release
+                    }
+                }
+            }
+        """.trimIndent()
+        val config = GradleReleaseParser.parse("build.gradle", groovy)
+
+        assertEquals(7, config.versionCode)
+        assertEquals("1.2", config.versionName)
+        assertEquals("com.example.groovy", config.applicationId)
+        assertEquals(24, config.minSdk)
+        assertEquals(34, config.targetSdk)
+        assertEquals(true, config.releaseMinify)
+        assertEquals("signingConfigs.release", config.releaseSigning)
+        assertTrue(config.hasReleaseBlock)
+        val checks = ReleaseReadiness.check(config)
+        assertTrue(
+            "a groovy release with signing and minification must not report a missing version",
+            checks.none { it.id == "release.version_code" || it.id == "release.minify_disabled" },
+        )
+    }
+
+    @Test
+    fun `a release build type declared with create is still found`() {
+        val script = """
+            android {
+                defaultConfig {
+                    applicationId = "com.example.created"
+                    versionCode = 3
+                    versionName = "0.3"
+                }
+                buildTypes {
+                    create("release") {
+                        isMinifyEnabled = true
+                        signingConfig = signingConfigs.getByName("release")
+                    }
+                }
+            }
+        """.trimIndent()
+        val config = GradleReleaseParser.parse("build.gradle.kts", script)
+
+        assertEquals(3, config.versionCode)
+        assertEquals("release", config.release["signingConfig"]?.blockPath?.lastOrNull())
+        assertTrue(config.hasReleaseBlock)
+    }
+
+    @Test
+    fun `a closing line that closes two blocks does not swallow the next block`() {
+        val script = """
+            android {
+                defaultConfig {
+                    versionCode = 5
+                    versionName = "0.5"
+                } }
+                buildTypes {
+                    release {
+                        isMinifyEnabled = false
+                    }
+                }
+            }
+        """.trimIndent()
+        val config = GradleReleaseParser.parse("build.gradle.kts", script)
+
+        assertEquals(5, config.versionCode)
+        assertEquals(false, config.releaseMinify)
+    }
 }

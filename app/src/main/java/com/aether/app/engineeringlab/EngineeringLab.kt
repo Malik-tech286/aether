@@ -209,7 +209,27 @@ class EngineeringLab(
                     worktree,
                     readError = status.rawStderr.ifBlank { status.rawOutput }.take(160).ifBlank { "git status failed" },
                 )
-                else -> WorktreeState(worktree, WorktreeParsing.parseStatus(status.rawOutput))
+                else -> {
+                    // The branch and its distance from upstream are what tell a reviewer whether this
+                    // worktree is behind, ahead, or has no upstream at all.
+                    val branch = worktree.branchShort
+                    val tracking = branch?.let {
+                        runCatching { runGit(fs, "git rev-list --left-right --count " + WorktreeCommands.quote(it) + "...@{upstream}") }
+                            .getOrNull()
+                    }
+                    val aheadBehind = if (tracking != null && tracking.exitCode == 0) {
+                        WorktreeParsing.parseAheadBehind(tracking.rawOutput)
+                    } else {
+                        0 to 0
+                    }
+                    WorktreeState(
+                        worktree = worktree,
+                        changes = WorktreeParsing.parseStatus(status.rawOutput),
+                        branch = branch,
+                        ahead = aheadBehind.first,
+                        behind = aheadBehind.second,
+                    )
+                }
             }
         }
     }
@@ -266,11 +286,15 @@ class EngineeringLab(
         val module = TestRunTracker.moduleOf(discovered.unitTestFiles)
         // The command clears last run's reports first, so anything read afterwards was written by
         // this run; the outcome itself comes from TestRunTracker, not from the files alone.
-        val result = runShell(fs, TestRunTracker.command(module.ifBlank { ":app" }))
+        val result = runShell(fs, TestRunTracker.command(module))
         val output = result.rawOutput + "\n" + result.rawStderr
         val summaries = ArrayList<TestRunSummary>()
-        val directory = runCatching { fs.resolve("app/build/test-results/testDebugUnitTest") }.getOrNull()
-        if (directory != null && directory.exists && directory.isDirectory) {
+        // Read every module that has tests, not only `app`: a multi-module project writes its XML
+        // under each module's own build directory.
+        val modules = TestRunTracker.modulesOf(discovered.unitTestFiles)
+        for (relative in TestRunTracker.resultDirectories(modules)) {
+            val directory = runCatching { fs.resolve(relative) }.getOrNull() ?: continue
+            if (!directory.exists || !directory.isDirectory) continue
             for (node in runCatching { directory.list() }.getOrDefault(emptyList())) {
                 if (!node.isFile || !node.name.endsWith(".xml") || node.length > 5_000_000) continue
                 runCatching { summaries += JUnitXmlParser.parse(node.readText()) }
