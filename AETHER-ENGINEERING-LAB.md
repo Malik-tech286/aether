@@ -251,3 +251,51 @@ failure sections, crash detection (including the logcat-tagged stack form), and 
 Known limits: the page does not run instrumentation tests, does not start an emulator, and does not
 capture logcat by itself — those need a device. Logcat parsing is implemented and tested, but nothing
 in the app feeds it yet, and the page says so instead of showing an empty crash section.
+
+## Fix pass (January 1, 2027)
+
+Defects found by review and fixed, each with a regression test:
+
+Model Evaluation
+- `EvaluationRunner` and `ProviderModelCaller` swallowed `CancellationException`, so cancelling a run
+  recorded fake failures and kept the loop going. Both rethrow now.
+- Results were keyed by model id only, so two providers serving the same model merged into one row.
+  `ModelTarget.key` is provider-scoped and used for grouping, metrics and tie-breaks.
+- `CostModel` matched the first containing key, so `gpt-5-mini` was priced as `gpt-5` and
+  `gpt-4.1-mini` as `gpt-4.1`. Longest key wins; prices carry the date they were read.
+- Llama and Qwen were priced at zero. A locally hosted model has no price here instead of a made-up
+  free one.
+- Ranking summed weights without renormalising, so a model missing cost or latency was scored on a
+  smaller denominator.
+
+Security Center
+- A scan reported the scanner's own rule tables as findings. `excludePathFragments` excludes the
+  lab's security package, and the app passes it.
+- `WorkspaceDocumentsProvider` was reported as a high-severity exported provider. Permissions only the
+  platform or a signature-matched app can hold (MANAGE_DOCUMENTS, every BIND_*) are now recognised,
+  and the standard DocumentsProvider pattern is informational.
+- An exported component guarded by a signature permission was called unguarded. Fixed by the same
+  permission check.
+- `setSSLSocketFactory` matched two rules and produced two findings for one line.
+
+Test Lab
+- A failed or never-started run displayed the previous run's green report. The command clears
+  `app/build/test-results/testDebugUnitTest` first, and `TestRunTracker` decides the outcome from the
+  exit code, timeout, cancellation and the summary written by this run (RUNNING/PASSED/FAILED/
+  CANCELLED/NO_RESULTS).
+- Each run now carries an id, and the page shows the tracker's own wording, which never claims a pass.
+
+Workspaces
+- SSH workspaces were refused with a message about a device workspace. `WorkspaceCapabilities`
+  resolves the working directory for device, SSH and file-picker workspaces, and says the real reason
+  when commands cannot run.
+
+Release
+- `buildTypes.release` now signs through its own `signingConfigs.release`; `-PstrictRelease` makes a
+  missing release keystore a build error instead of a silent fallback.
+- The Release Manager no longer reports a dedicated release config as debug signing; it reports which
+  environment variable decides the keystore.
+
+Privacy and security
+- `PRIVACY.md` and `SECURITY.md` now state what the lab sends (osv.dev coordinates only, benchmark
+  prompts to the configured providers) and why the accepted settings are accepted.
