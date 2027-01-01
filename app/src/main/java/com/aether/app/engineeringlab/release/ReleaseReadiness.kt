@@ -78,6 +78,17 @@ object ReleaseReadiness {
                 "Create a dedicated release keystore, keep it out of the repository, and sign release builds with it.",
                 config.release["signingConfig"]?.line ?: 0,
             )
+            signing.contains("release", ignoreCase = true) -> add(
+                "release.dedicated_signing",
+                "Release uses a dedicated signing config",
+                Severity.INFORMATIONAL,
+                "buildTypes.release signs through a config of its own. Which keystore it resolves to depends on " +
+                    "AETHER_RELEASE_KEYSTORE_PATH or the project's signing property, and it falls back to the " +
+                    "stable debug key when neither is set.",
+                "Run the build with -PstrictRelease so a missing release keystore fails the build instead of " +
+                    "silently reusing the debug key.",
+                config.release["signingConfig"]?.line ?: 0,
+            )
         }
 
         if (config.releaseDebuggable == null && config.release["isDebuggable"] != null) {

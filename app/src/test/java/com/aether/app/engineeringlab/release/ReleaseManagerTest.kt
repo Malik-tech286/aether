@@ -209,6 +209,20 @@ class ReleaseManagerTest {
     }
 
     @Test
+    fun `a dedicated release signing config is a note, not a critical`() {
+        val text = buildScript.replace(
+            """signingConfig = signingConfigs.getByName("debug")""",
+            """signingConfig = signingConfigs.getByName("release")""",
+        )
+        val checks = ReleaseReadiness.check(config(text))
+
+        assertTrue(checks.none { it.id == "release.debug_signing" })
+        val note = checks.first { it.id == "release.dedicated_signing" }
+        assertEquals(Severity.INFORMATIONAL, note.severity)
+        assertTrue(note.remediation.contains("strictRelease"))
+    }
+
+    @Test
     fun `a build script with no release block is reported`() {
         val text = """
             android {
