@@ -12,8 +12,15 @@ data class BenchmarkTask(
     val forbidden: List<String> = emptyList(),
 )
 
-/** A model the lab can call. [id] is the provider-scoped model id used for pricing. */
-data class ModelTarget(val id: String, val label: String, val providerId: String = "")
+/**
+ * A model the lab can call. [id] is the model id the provider serves, and [providerId] the
+ * connection it came from: two providers can serve the same model id (or the same model under
+ * different names), so results are keyed by both and never merged.
+ */
+data class ModelTarget(val id: String, val label: String, val providerId: String = "") {
+    /** Stable identity for grouping and tie-breaks. */
+    val key: String get() = if (providerId.isBlank()) id else "$providerId/$id"
+}
 
 /** What one model answered for one task. */
 data class Attempt(
@@ -31,9 +38,9 @@ data class Attempt(
 data class EvaluationReport(val attempts: List<Attempt>, val startedAtMillis: Long, val finishedAtMillis: Long) {
     val durationMillis: Long get() = (finishedAtMillis - startedAtMillis).coerceAtLeast(0)
 
-    fun forModel(model: ModelTarget): List<Attempt> = attempts.filter { it.model.id == model.id }
+    fun forModel(model: ModelTarget): List<Attempt> = attempts.filter { it.model.key == model.key }
 
-    val models: List<ModelTarget> get() = attempts.map { it.model }.distinctBy { it.id }
+    val models: List<ModelTarget> get() = attempts.map { it.model }.distinctBy { it.key }
 }
 
 /**

@@ -29,7 +29,7 @@ class ProviderModelCaller(private val providers: ProviderRepository) : ModelCall
         var outputTokens: Int? = null
         var failure: String? = null
 
-        runCatching {
+        try {
             ProviderFactory.create(config).streamChat(
                 config = config,
                 apiKey = apiKey,
@@ -48,7 +48,11 @@ class ProviderModelCaller(private val providers: ProviderRepository) : ModelCall
                     else -> Unit
                 }
             }
-        }.onFailure { error ->
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            // Cancelling the page cancels the request: rethrow so the collector stops and the
+            // provider's own callbackFlow cancels the HTTP call.
+            throw cancelled
+        } catch (error: Exception) {
             failure = error.message ?: error.javaClass.simpleName
         }
 

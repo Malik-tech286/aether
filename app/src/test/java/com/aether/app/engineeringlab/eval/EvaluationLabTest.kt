@@ -3,6 +3,7 @@ package com.aether.app.engineeringlab.eval
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -69,7 +70,7 @@ class EvaluationLabTest {
         assertEquals(18.0, cost!!, 0.001)
         assertNull(CostModel.estimate("some-unknown-model", 10, 10))
         assertNull("no token counts means no estimate", CostModel.estimate("claude-sonnet", null, 10))
-        assertEquals(0.0, CostModel.estimate("llama-3.3", 1_000_000, 1_000_000)!!, 0.0001)
+        assertNull("a self-hosted model is unknown, not free", CostModel.estimate("llama-3.3", 1_000_000, 1_000_000))
     }
 
     @Test
@@ -133,6 +134,79 @@ class EvaluationLabTest {
             assertTrue("${task.id} needs a required signal", task.required.isNotEmpty())
             assertTrue("${task.id} needs a prompt", task.prompt.isNotBlank())
         }
+    }
+
+    @Test
+    fun `the same model id on two providers is kept apart`() {
+        val first = ModelTarget("gpt-5", "OpenAI · gpt-5", "openai")
+        val second = ModelTarget("gpt-5", "Gateway · gpt-5", "gateway")
+        val attempts = listOf(
+            Attempt(first, BenchmarkSuite.tasks[0], ok = true, text = goodAnswer, latencyMs = 100),
+            Attempt(second, BenchmarkSuite.tasks[0], ok = false, error = "boom"),
+        )
+        val report = EvaluationReport(attempts, 0, 1)
+
+        assertEquals(2, report.models.size)
+        assertEquals(1, report.forModel(first).size)
+        assertEquals(1, report.forModel(second).size)
+        assertTrue(report.forModel(first).all { it.ok })
+        assertTrue(report.forModel(second).all { !it.ok })
+        assertEquals(2, Ranking.metrics(report).size)
+        assertNotEquals(first.key, second.key)
+    }
+
+    @Test
+    fun `cancelling the run propagates instead of becoming a failed model`() {
+        val caller = object : ModelCaller {
+            override suspend fun call(model: ModelTarget, prompt: String): CallOutcome =
+                throw kotlinx.coroutines.CancellationException("page closed")
+        }
+        // runBlocking rethrows a cancellation that reaches its scope, so the whole call is wrapped.
+        val thrown = try {
+            runBlocking {
+                EvaluationRunner(caller).run(listOf(ModelTarget("m", "M", "p")), BenchmarkSuite.tasks.take(2))
+            }
+            null
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            cancelled
+        }
+        assertTrue("cancellation must not be swallowed, got $thrown", thrown != null)
+    }
+
+    @Test
+    fun `model prices match the most specific entry`() {
+        assertEquals(0.25, CostModel.priceFor("gpt-5-mini")!!.inputPerMillion, 0.001)
+        assertEquals(2.0, CostModel.priceFor("gpt-5-mini")!!.outputPerMillion, 0.001)
+        assertEquals(1.25, CostModel.priceFor("gpt-5")!!.inputPerMillion, 0.001)
+        assertEquals(0.4, CostModel.priceFor("gpt-4.1-mini")!!.inputPerMillion, 0.001)
+        assertEquals(2.0, CostModel.priceFor("gpt-4.1")!!.inputPerMillion, 0.001)
+        assertEquals("a mini model must never be priced as its parent", 1.6, CostModel.priceFor("gpt-4.1-mini")!!.outputPerMillion, 0.001)
+    }
+
+    @Test
+    fun `a locally hosted model has no price instead of a free one`() {
+        assertNull("nothing here can prove local inference is free", CostModel.priceFor("llama-3.3-70b"))
+        assertNull(CostModel.priceFor("qwen2.5-coder"))
+        assertNull(CostModel.estimate("llama-3.3", 1_000_000, 1_000_000))
+    }
+
+    @Test
+    fun `a model missing a metric is not scored on a smaller denominator`() {
+        val expensive = ModelMetrics(ModelTarget("a", "A", "p"), 5, 5, 50.0, 1_000.0, 1.0, 100, 100, 1.0)
+        val unknownCost = ModelMetrics(ModelTarget("b", "B", "p"), 5, 5, 50.0, 1_000.0, 1.0, null, null, null)
+
+        val ranked = Ranking.rank(listOf(expensive, unknownCost))
+        val byModel = ranked.associateBy { it.metrics.model.key }
+
+        assertEquals(2, ranked.size)
+        assertTrue(ranked.all { it.score in 0.0..1.0 })
+        // The model with no cost data is scored on the metrics it does have, so it is neither
+        // punished for the missing number nor handed the best possible cost.
+        assertTrue(
+            "unknown cost must not score below a known worst-case cost",
+            byModel.getValue("p/b").score >= byModel.getValue("p/a").score,
+        )
+        assertFalse(byModel.getValue("p/b").components.containsKey("cost"))
     }
 
     @Test
