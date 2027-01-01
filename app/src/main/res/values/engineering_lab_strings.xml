@@ -61,4 +61,9 @@
     <string name="engineering_lab_tests_result">%1$d passed · %2$d failed · %3$d skipped · %4$d ms</string>
     <string name="engineering_lab_tests_diagnostics">Build diagnostics: %1$d</string>
     <string name="engineering_lab_tests_no_shell">This workspace has no shell, so tests cannot run here. Discovery still works.</string>
+    <string name="engineering_lab_tests_logcat_title">Crash analysis</string>
+    <string name="engineering_lab_tests_logcat_hint">Paste logcat output (adb logcat -d). It is read on the device and never uploaded.</string>
+    <string name="engineering_lab_tests_logcat_action">Analyze crashes</string>
+    <string name="engineering_lab_tests_logcat_none">No FATAL EXCEPTION block was found in this text.</string>
+    <string name="engineering_lab_tests_logcat_found">%1$d crash(es) found</string>
 </resources>

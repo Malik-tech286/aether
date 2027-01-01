@@ -274,7 +274,8 @@ private fun SecurityCenterPage(
     val uiContext = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val progress by container.engineeringLab.securityProgress.collectAsStateWithLifecycle()
-    var report by remember { mutableStateOf<ScanReport?>(null) }
+    val cacheKey = com.aether.app.engineeringlab.LabStateCache.key("security", workspace?.displayPath)
+    var report by remember(cacheKey) { mutableStateOf<ScanReport?>(com.aether.app.engineeringlab.LabStateCache.get(cacheKey)) }
     var scanning by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var severityFilter by remember { mutableStateOf<Severity?>(null) }
@@ -285,7 +286,10 @@ private fun SecurityCenterPage(
         error = null
         scope.launch {
             runCatching { container.engineeringLab.scanSecurity(fs) }
-                .onSuccess { report = it }
+                .onSuccess {
+                    report = it
+                    com.aether.app.engineeringlab.LabStateCache.put(cacheKey, it)
+                }
                 .onFailure { error = it.message ?: it.javaClass.simpleName }
             scanning = false
         }
@@ -553,7 +557,8 @@ private fun shareFile(context: Context, file: java.io.File, format: ReportFormat
 private fun SupplyChainPage(container: AppContainer, workspace: com.aether.app.workspace.WorkspaceFs?) {
     val uiContext = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    var report by remember { mutableStateOf<SupplyChainReport?>(null) }
+    val cacheKey = com.aether.app.engineeringlab.LabStateCache.key("supply", workspace?.displayPath)
+    var report by remember(cacheKey) { mutableStateOf<SupplyChainReport?>(com.aether.app.engineeringlab.LabStateCache.get(cacheKey)) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var onlineChecked by remember { mutableStateOf(false) }
@@ -565,7 +570,10 @@ private fun SupplyChainPage(container: AppContainer, workspace: com.aether.app.w
         onlineChecked = false
         scope.launch {
             runCatching { container.engineeringLab.scanSupply(fs) }
-                .onSuccess { report = it }
+                .onSuccess {
+                    report = it
+                    com.aether.app.engineeringlab.LabStateCache.put(cacheKey, it)
+                }
                 .onFailure { error = it.message ?: it.javaClass.simpleName }
             busy = false
         }
@@ -580,6 +588,7 @@ private fun SupplyChainPage(container: AppContainer, workspace: com.aether.app.w
                 .onSuccess {
                     report = it
                     onlineChecked = true
+                    com.aether.app.engineeringlab.LabStateCache.put(cacheKey, it)
                 }
                 .onFailure { error = it.message ?: it.javaClass.simpleName }
             busy = false
@@ -757,7 +766,8 @@ private fun LicenseRow(finding: LicenseFinding) {
 private fun ReleasePage(container: AppContainer, workspace: com.aether.app.workspace.WorkspaceFs?) {
     val uiContext = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    var report by remember { mutableStateOf<ReleaseReport?>(null) }
+    val cacheKey = com.aether.app.engineeringlab.LabStateCache.key("release", workspace?.displayPath)
+    var report by remember(cacheKey) { mutableStateOf<ReleaseReport?>(com.aether.app.engineeringlab.LabStateCache.get(cacheKey)) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var bumpPart by remember { mutableStateOf<BumpPart?>(null) }
@@ -768,7 +778,10 @@ private fun ReleasePage(container: AppContainer, workspace: com.aether.app.works
         error = null
         scope.launch {
             runCatching { container.engineeringLab.scanRelease(fs) }
-                .onSuccess { report = it }
+                .onSuccess {
+                    report = it
+                    com.aether.app.engineeringlab.LabStateCache.put(cacheKey, it)
+                }
                 .onFailure { error = it.message ?: it.javaClass.simpleName }
             busy = false
         }
@@ -956,7 +969,8 @@ private fun WorkspacesPage(container: AppContainer, workspace: com.aether.app.wo
         )
     }
     val scope = rememberCoroutineScope()
-    var states by remember { mutableStateOf<List<WorktreeState>?>(null) }
+    val cacheKey = com.aether.app.engineeringlab.LabStateCache.key("workspaces", workspace?.displayPath)
+    var states by remember(cacheKey) { mutableStateOf<List<WorktreeState>?>(com.aether.app.engineeringlab.LabStateCache.get(cacheKey)) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
@@ -971,7 +985,10 @@ private fun WorkspacesPage(container: AppContainer, workspace: com.aether.app.wo
         error = null
         scope.launch {
             runCatching { container.engineeringLab.listWorktrees(fs) }
-                .onSuccess { states = it }
+                .onSuccess {
+                    states = it
+                    com.aether.app.engineeringlab.LabStateCache.put(cacheKey, it)
+                }
                 .onFailure { error = it.message ?: it.javaClass.simpleName }
             busy = false
         }
@@ -1208,7 +1225,8 @@ private fun ModelEvalPage(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val providers by container.providers.providers.collectAsStateWithLifecycle(initialValue = emptyList())
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var report by remember { mutableStateOf<EvaluationReport?>(null) }
+    val cacheKey = com.aether.app.engineeringlab.LabStateCache.key("eval", workspace?.displayPath)
+    var report by remember(cacheKey) { mutableStateOf<EvaluationReport?>(com.aether.app.engineeringlab.LabStateCache.get(cacheKey)) }
     var ranked by remember { mutableStateOf<List<com.aether.app.engineeringlab.eval.Ranking.Weighted>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0 to 0) }
@@ -1377,10 +1395,13 @@ private fun TestLabPage(container: AppContainer, workspace: com.aether.app.works
         ).available
     } == true
     val scope = rememberCoroutineScope()
-    var snapshot by remember { mutableStateOf<TestLabSnapshot?>(null) }
+    val cacheKey = com.aether.app.engineeringlab.LabStateCache.key("tests", workspace?.displayPath)
+    var snapshot by remember(cacheKey) { mutableStateOf<TestLabSnapshot?>(com.aether.app.engineeringlab.LabStateCache.get(cacheKey)) }
     var busy by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var logcat by remember { mutableStateOf("") }
+    var crashes by remember { mutableStateOf<List<com.aether.app.engineeringlab.testing.CrashReport>?>(null) }
 
     fun discover() {
         val fs = workspace ?: return
@@ -1388,7 +1409,10 @@ private fun TestLabPage(container: AppContainer, workspace: com.aether.app.works
         error = null
         scope.launch {
             runCatching { container.engineeringLab.discoverTests(fs) }
-                .onSuccess { snapshot = it }
+                .onSuccess {
+                    snapshot = it
+                    com.aether.app.engineeringlab.LabStateCache.put(cacheKey, it)
+                }
                 .onFailure { error = it.message ?: it.javaClass.simpleName }
             busy = false
         }
@@ -1401,7 +1425,10 @@ private fun TestLabPage(container: AppContainer, workspace: com.aether.app.works
         error = null
         scope.launch {
             runCatching { container.engineeringLab.runUnitTests(fs) }
-                .onSuccess { snapshot = it }
+                .onSuccess {
+                    snapshot = it
+                    com.aether.app.engineeringlab.LabStateCache.put(cacheKey, it)
+                }
                 .onFailure { error = it.message ?: it.javaClass.simpleName }
             running = false
             busy = false
@@ -1538,6 +1565,71 @@ private fun TestLabPage(container: AppContainer, workspace: com.aether.app.works
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            // Crash analysis: the logcat text is read on the device and never sent anywhere.
+            Text(
+                uiContext.getString(R.string.engineering_lab_tests_logcat_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                uiContext.getString(R.string.engineering_lab_tests_logcat_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = logcat,
+                onValueChange = { logcat = it },
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = AetherMono),
+                minLines = 3,
+                maxLines = 8,
+            )
+            Button(
+                onClick = {
+                    crashes = com.aether.app.engineeringlab.testing.CrashDetector.crashes(logcat)
+                },
+                enabled = logcat.isNotBlank(),
+            ) {
+                Text(uiContext.getString(R.string.engineering_lab_tests_logcat_action))
+            }
+            crashes?.let { found ->
+                if (found.isEmpty()) {
+                    Text(
+                        uiContext.getString(R.string.engineering_lab_tests_logcat_none),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                } else {
+                    Text(
+                        uiContext.getString(R.string.engineering_lab_tests_logcat_found, found.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    found.take(10).forEach { crash ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(Modifier.padding(10.dp)) {
+                                Text(
+                                    crash.summary,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = AetherMono),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                crash.frames.take(6).forEach { frame ->
+                                    Text(
+                                        frame,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AetherMono),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Spacer(Modifier.height(16.dp))
         }

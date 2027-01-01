@@ -61,4 +61,9 @@
     <string name="engineering_lab_tests_result">%1$d نجح · %2$d فشل · %3$d اتخطى · %4$d مللي ثانية</string>
     <string name="engineering_lab_tests_diagnostics">تشخيصات البناء: %1$d</string>
     <string name="engineering_lab_tests_no_shell">مساحة العمل دي من غير شِل، فالاختبارات مش هتشتغل هنا. الاكتشاف لسه شغال.</string>
+    <string name="engineering_lab_tests_logcat_title">تحليل الانهيارات</string>
+    <string name="engineering_lab_tests_logcat_hint">الصق مخرجات logcat (adb logcat -d). بتتقري على الجهاز ومش بتترفع لأي مكان.</string>
+    <string name="engineering_lab_tests_logcat_action">حلّل الانهيارات</string>
+    <string name="engineering_lab_tests_logcat_none">مفيش FATAL EXCEPTION في النص ده.</string>
+    <string name="engineering_lab_tests_logcat_found">اتلقى %1$d انهيار</string>
 </resources>
