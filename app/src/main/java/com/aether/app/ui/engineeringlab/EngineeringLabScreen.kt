@@ -1440,6 +1440,18 @@ private fun TestLabPage(container: AppContainer, workspace: com.aether.app.works
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
+            current.lastRunStatus?.let { status ->
+                Text(
+                    com.aether.app.engineeringlab.testing.TestRunTracker.describe(status, current.lastRun, null),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = when (status) {
+                        com.aether.app.engineeringlab.testing.TestRunStatus.PASSED -> MaterialTheme.colorScheme.primary
+                        com.aether.app.engineeringlab.testing.TestRunStatus.RUNNING -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.error
+                    },
+                )
+            }
             current.lastRun?.let { run ->
                 Text(
                     uiContext.getString(

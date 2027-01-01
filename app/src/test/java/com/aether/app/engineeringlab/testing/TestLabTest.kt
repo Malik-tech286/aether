@@ -160,6 +160,49 @@ class TestLabTest {
     }
 
     @Test
+    fun `the test command clears last run's reports before running`() {
+        val command = TestRunTracker.command()
+        assertTrue(command.startsWith("rm -rf app/build/test-results/testDebugUnitTest && "))
+        assertTrue(command.contains(":app:testDebugUnitTest"))
+    }
+
+    @Test
+    fun `a run that fails to compile is not a green run`() {
+        assertEquals(
+            TestRunStatus.NO_RESULTS,
+            TestRunTracker.classify(exitCode = 1, timedOut = false, cancelled = false, summary = null),
+        )
+        assertEquals(
+            TestRunStatus.FAILED,
+            TestRunTracker.classify(exitCode = 1, timedOut = false, cancelled = false, summary = JUnitXmlParser.parse("")),
+        )
+    }
+
+    @Test
+    fun `an old green report cannot pass a failed run`() {
+        val green = JUnitXmlParser.parse(
+            """
+            <testsuite name="A" tests="1" failures="0" errors="0" time="0.1">
+                <testcase name="ok" classname="A" time="0.1"/>
+            </testsuite>
+            """.trimIndent(),
+        )
+        assertEquals(TestRunStatus.PASSED, TestRunTracker.classify(0, false, false, green))
+        assertEquals("a non-zero exit beats a green report", TestRunStatus.FAILED, TestRunTracker.classify(1, false, false, green))
+        assertEquals(TestRunStatus.FAILED, TestRunTracker.classify(0, timedOut = true, cancelled = false, summary = green))
+        assertEquals(TestRunStatus.CANCELLED, TestRunTracker.classify(null, false, cancelled = true, summary = green))
+    }
+
+    @Test
+    fun `the status line never claims a pass it did not have`() {
+        assertTrue(TestRunTracker.describe(TestRunStatus.NO_RESULTS, null, 1).contains("produced no results"))
+        assertTrue(TestRunTracker.describe(TestRunStatus.CANCELLED, null, null).contains("unknown"))
+        assertTrue(TestRunTracker.describe(TestRunStatus.PASSED, JUnitXmlParser.parse(
+            """<testsuite name="A" tests="1" failures="0" time="0.1"><testcase name="a" classname="A"/></testsuite>""",
+        ), 0).contains("passed"))
+    }
+
+    @Test
     fun `a project without tests says so`() {
         val snapshot = TestDiscovery.discover(listOf("app/src/main/java/Main.kt"))
         assertFalse(snapshot.hasTests)

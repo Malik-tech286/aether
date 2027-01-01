@@ -24,6 +24,9 @@ import com.aether.app.engineeringlab.testing.BuildLogParser
 import com.aether.app.engineeringlab.testing.JUnitXmlParser
 import com.aether.app.engineeringlab.testing.TestDiscovery
 import com.aether.app.engineeringlab.testing.TestLabSnapshot
+import com.aether.app.engineeringlab.testing.TestRunTracker
+import com.aether.app.engineeringlab.workspaces.WorkspaceAccess
+import com.aether.app.engineeringlab.workspaces.WorkspaceCapabilities
 import com.aether.app.engineeringlab.testing.TestRunSummary
 import com.aether.app.engineeringlab.workspaces.ChangeComparison
 import com.aether.app.engineeringlab.workspaces.ComparedFile
@@ -208,8 +211,8 @@ class EngineeringLab(
 
     /** Creates an isolated worktree on a new branch. Returns the path it created. */
     suspend fun createWorktree(fs: WorkspaceFs, task: String, base: String = "main"): String = withContext(Dispatchers.IO) {
-        val root = fs.shellRoot?.absolutePath
-            ?: error("Isolated workspaces need a device workspace with shell access.")
+        val root = access(fs).workingDirectory?.absolutePath
+            ?: error(access(fs).reason ?: "No shell for this workspace.")
         val existing = listWorktrees(fs).mapNotNull { it.worktree.branchShort }.toSet()
         val branch = WorktreeCommands.branchName(task, existing)
         val path = WorktreeCommands.worktreePath(root, branch)
@@ -254,7 +257,10 @@ class EngineeringLab(
      */
     suspend fun runUnitTests(fs: WorkspaceFs): TestLabSnapshot = withContext(Dispatchers.IO) {
         val discovered = discoverTests(fs)
-        val result = runShell(fs, "./gradlew :app:testDebugUnitTest --console=plain")
+        val runId = "run-" + System.currentTimeMillis()
+        // The command clears last run's reports first, so anything read afterwards was written by
+        // this run; the outcome itself comes from TestRunTracker, not from the files alone.
+        val result = runShell(fs, TestRunTracker.command())
         val output = result.rawOutput + "\n" + result.rawStderr
         val summaries = ArrayList<TestRunSummary>()
         val directory = runCatching { fs.resolve("app/build/test-results/testDebugUnitTest") }.getOrNull()
@@ -264,22 +270,37 @@ class EngineeringLab(
                 runCatching { summaries += JUnitXmlParser.parse(node.readText()) }
             }
         }
+        val summary = if (summaries.isEmpty()) null else JUnitXmlParser.merge(summaries)
+        val status = TestRunTracker.classify(
+            exitCode = result.exitCode,
+            timedOut = result.timedOut,
+            cancelled = false,
+            summary = summary,
+        )
         val notes = discovered.notes.toMutableList()
         if (result.timedOut) notes += "The test task hit the time limit and was stopped."
-        if (summaries.isEmpty() && result.exitCode != 0) {
-            notes += "The test task failed before writing results. Last output: " +
-                output.trim().takeLast(400).ifBlank { "(no output)" }
+        if (status == com.aether.app.engineeringlab.testing.TestRunStatus.NO_RESULTS) {
+            notes += "Last output: " + output.trim().takeLast(400).ifBlank { "(no output)" }
         }
         discovered.copy(
-            lastRun = if (summaries.isEmpty()) null else JUnitXmlParser.merge(summaries),
+            lastRun = summary,
+            lastRunStatus = status,
+            runId = runId,
             diagnostics = BuildLogParser.diagnostics(output),
             notes = notes,
         )
     }
 
+    /** Where commands run for this workspace, or the reason they cannot. */
+    private fun access(fs: WorkspaceFs): WorkspaceAccess =
+        WorkspaceCapabilities.resolve(
+            shellRoot = fs.shellRoot,
+            sshRoot = (fs as? com.aether.app.workspace.SshFs)?.root,
+            isSaf = fs.isSaf,
+        )
+
     private suspend fun runShell(fs: WorkspaceFs, command: String): com.aether.app.data.env.ShellRunResult {
-        val root = fs.shellRoot?.absolutePath
-            ?: error("This needs a device workspace with shell access.")
+        val root = access(fs).workingDirectory?.absolutePath ?: error(access(fs).reason ?: "No shell for this workspace.")
         return shellRouter.runWorkspace(
             "cd " + WorktreeCommands.quote(root) + " && " + command,
             fs,
@@ -289,8 +310,7 @@ class EngineeringLab(
     }
 
     private suspend fun runGit(fs: WorkspaceFs, command: String): com.aether.app.data.env.ShellRunResult {
-        val root = fs.shellRoot?.absolutePath
-            ?: error("These controls need a device workspace with shell access.")
+        val root = access(fs).workingDirectory?.absolutePath ?: error(access(fs).reason ?: "No shell for this workspace.")
         return shellRouter.runWorkspace(
             "cd " + WorktreeCommands.quote(root) + " && " + command,
             fs,

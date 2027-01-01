@@ -177,6 +177,28 @@ class WorktreeManagerTest {
     }
 
     @Test
+    fun `a device workspace runs commands in its own directory`() {
+        val access = WorkspaceCapabilities.resolve(java.io.File("/data/user/0/app/files/ws"), null, isSaf = false)
+        assertTrue(access.available)
+        assertEquals("/data/user/0/app/files/ws", access.workingDirectory?.path)
+        assertNull(access.reason)
+    }
+
+    @Test
+    fun `an SSH workspace runs commands at its remote path instead of being refused`() {
+        val access = WorkspaceCapabilities.resolve(null, "/home/malik/aether", isSaf = false)
+        assertTrue("SSH workspaces support shell commands", access.available)
+        assertEquals("/home/malik/aether", access.workingDirectory?.path)
+    }
+
+    @Test
+    fun `a file-picker workspace explains why commands cannot run`() {
+        val access = WorkspaceCapabilities.resolve(null, null, isSaf = true)
+        assertFalse(access.available)
+        assertTrue(access.reason!!.contains("system file picker"))
+    }
+
+    @Test
     fun `ahead behind output is parsed`() {
         assertEquals(2 to 5, WorktreeParsing.parseAheadBehind("2\t5\n"))
         assertEquals(0 to 0, WorktreeParsing.parseAheadBehind("garbage"))

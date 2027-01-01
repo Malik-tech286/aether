@@ -206,6 +206,9 @@ data class TestLabSnapshot(
     val unitTestFiles: List<String>,
     val instrumentationTestFiles: List<String>,
     val lastRun: TestRunSummary? = null,
+    /** Outcome of the run that produced [lastRun]; null before any run in this session. */
+    val lastRunStatus: TestRunStatus? = null,
+    val runId: String? = null,
     val diagnostics: List<BuildDiagnostic> = emptyList(),
     val crashes: List<CrashReport> = emptyList(),
     val notes: List<String> = emptyList(),
