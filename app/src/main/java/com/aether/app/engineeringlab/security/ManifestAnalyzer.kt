@@ -18,6 +18,7 @@ class ManifestAnalyzer(private val permissions: PermissionCatalog = PermissionCa
         val grantUriPermissions: Boolean,
         val line: Int,
         var hasIntentFilter: Boolean = false,
+        val actions: MutableList<String> = mutableListOf(),
     )
 
     fun analyze(path: String, text: String): List<Finding> {
@@ -67,6 +68,7 @@ class ManifestAnalyzer(private val permissions: PermissionCatalog = PermissionCa
                     current = component
                 }
                 "intent-filter" -> current?.hasIntentFilter = true
+                "action" -> attributes(attributeText)["name"]?.let { action -> current?.actions?.add(action) }
             }
             if (selfClosing) continue
         }
@@ -198,15 +200,17 @@ class ManifestAnalyzer(private val permissions: PermissionCatalog = PermissionCa
         val label = "${component.tag} ${component.name}"
         if (component.exported == true) {
             if (component.permission == null) {
+                val exposure = externalExposure(component)
                 findings += Finding(
                     ruleId = "manifest.exported_without_permission",
-                    title = "Exported component without a permission guard",
-                    severity = Severity.HIGH,
+                    title = exposure.title,
+                    severity = exposure.severity,
                     category = SecurityCategory.MANIFEST,
                     file = path,
                     line = component.line,
-                    evidence = "<${component.tag} android:name=\"${component.name}\" android:exported=\"true\"> with no android:permission",
-                    remediation = "Set android:exported=\"false\" unless another app must reach it. If it must, add a signature-level android:permission and validate every input.",
+                    evidence = "<${component.tag} android:name=\"${component.name}\" android:exported=\"true\"> with no android:permission" +
+                        if (component.actions.isEmpty()) "" else " and " + component.actions.joinToString(", "),
+                    remediation = exposure.remediation,
                     confidence = Confidence.CONFIRMED,
                 )
             }
@@ -248,6 +252,52 @@ class ManifestAnalyzer(private val permissions: PermissionCatalog = PermissionCa
         "true" -> true
         "false" -> false
         else -> null
+    }
+
+    private data class Exposure(val title: String, val severity: Severity, val remediation: String)
+
+    /**
+     * How much an exported, unguarded component actually exposes.
+     *
+     * A launcher activity has to be exported; a share target and a system-bound service are exported
+     * because the system calls them. Reporting those at the same severity as an arbitrary exported
+     * service is how a report earns the ignore button. Anything that is exported without a reason
+     * the platform requires stays High.
+     */
+    private fun externalExposure(component: Component): Exposure {
+        val actions = component.actions
+        val launcher = actions.any { it == "android.intent.action.MAIN" }
+        val shareTarget = actions.any {
+            it == "android.intent.action.SEND" || it == "android.intent.action.SEND_MULTIPLE"
+        }
+        val systemBound = actions.any {
+            it == "android.speech.RecognitionService" ||
+                it == "android.service.voice.VoiceInteractionService" ||
+                it == "android.service.notification.NotificationListenerService" ||
+                it == "android.content.action.DOCUMENTS_PROVIDER"
+        }
+        return when {
+            launcher -> Exposure(
+                "Launcher activity is exported (required)",
+                Severity.INFORMATIONAL,
+                "The platform requires a MAIN/LAUNCHER activity to be exported. Keep its intent filters narrow and validate any deep-link data it receives.",
+            )
+            shareTarget -> Exposure(
+                "Share target is exported",
+                Severity.LOW,
+                "A share target must be exported. Validate the shared URI and MIME type before acting on them, and do not trust the sending app.",
+            )
+            systemBound -> Exposure(
+                "System-bound component is exported",
+                Severity.LOW,
+                "The system binds this component by its action. Keep the implementation defensive: treat every intent and extras as untrusted input.",
+            )
+            else -> Exposure(
+                "Exported component without a permission guard",
+                Severity.HIGH,
+                "Set android:exported=\"false\" unless another app must reach it. If it must, add a signature-level android:permission and validate every input.",
+            )
+        }
     }
 
     private fun attributes(text: String): Map<String, String> {

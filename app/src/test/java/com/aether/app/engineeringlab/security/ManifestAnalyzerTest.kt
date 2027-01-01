@@ -50,9 +50,10 @@ class ManifestAnalyzerTest {
     }
 
     @Test
-    fun `exported activity without a permission is high`() {
+    fun `an exported launcher activity is informational, with its reason`() {
         val hit = findings().first { it.ruleId == "manifest.exported_without_permission" }
-        assertEquals(Severity.HIGH, hit.severity)
+        assertEquals("the platform requires a launcher activity to be exported", Severity.INFORMATIONAL, hit.severity)
+        assertTrue(hit.title.contains("required"))
         assertTrue(hit.evidence.contains(".MainActivity"))
         assertEquals(5, hit.line)
     }
@@ -170,6 +171,38 @@ class ManifestAnalyzerTest {
 
         val unguarded = findings(text = text).filter { it.ruleId == "manifest.exported_without_permission" }
         assertTrue("a permission guard is a guard: ${unguarded.map { it.evidence }}", unguarded.isEmpty())
+    }
+
+    @Test
+    fun `a launcher activity is informational and a share target is low`() {
+        val text = """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                <application android:allowBackup="false">
+                    <activity android:name=".MainActivity" android:exported="true">
+                        <intent-filter>
+                            <action android:name="android.intent.action.MAIN" />
+                            <category android:name="android.intent.category.LAUNCHER" />
+                        </intent-filter>
+                    </activity>
+                    <activity-alias android:name=".ShareToChat" android:targetActivity=".MainActivity" android:exported="true">
+                        <intent-filter>
+                            <action android:name="android.intent.action.SEND" />
+                        </intent-filter>
+                    </activity-alias>
+                    <service android:name=".Unrelated" android:exported="true" />
+                </application>
+            </manifest>
+        """.trimIndent()
+
+        val exported = findings(text = text).filter { it.ruleId == "manifest.exported_without_permission" }
+        assertEquals(3, exported.size)
+        assertEquals(Severity.INFORMATIONAL, exported.first { it.evidence.contains(".MainActivity") }.severity)
+        assertEquals(Severity.LOW, exported.first { it.evidence.contains(".ShareToChat") }.severity)
+        assertEquals(
+            "an exported service with no platform reason stays high",
+            Severity.HIGH,
+            exported.first { it.evidence.contains(".Unrelated") }.severity,
+        )
     }
 
     @Test
