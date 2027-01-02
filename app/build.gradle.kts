@@ -115,12 +115,18 @@ android {
         create("release") {
             val releaseKeyPath = System.getenv("AETHER_RELEASE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
                 ?: rootProject.providers.gradleProperty("aetherReleaseKeyStore").orNull
-            val releaseKey = releaseKeyPath?.let { rootProject.file(it) }
-                ?: rootProject.file(
-                    System.getenv("AETHER_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
-                        ?: rootProject.providers.gradleProperty("aetherPhoneKeyStore").orNull
-                        ?: "signing-keys/release.keystore",
-                )
+            // The fallback chain has to end at the key CI actually restores. tv-build.yml decodes the
+            // stable key to signing-keys/debug.keystore and sets no AETHER_KEYSTORE_PATH, so a chain
+            // that stopped at signing-keys/release.keystore left storeFile unset and
+            // :app:validateSigningRelease failed with "Keystore file not set for signing config release".
+            val candidates = listOfNotNull(
+                releaseKeyPath?.let { rootProject.file(it) },
+                System.getenv("AETHER_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let { rootProject.file(it) },
+                rootProject.providers.gradleProperty("aetherPhoneKeyStore").orNull?.let { rootProject.file(it) },
+                rootProject.file("signing-keys/release.keystore"),
+                rootProject.file("signing-keys/debug.keystore"),
+            )
+            val releaseKey = candidates.firstOrNull { it.isFile && it.canRead() } ?: candidates.last()
             if (releaseKey.isFile && releaseKey.canRead()) {
                 storeFile = releaseKey
                 System.getenv("AETHER_RELEASE_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }?.let { storePassword = it }
