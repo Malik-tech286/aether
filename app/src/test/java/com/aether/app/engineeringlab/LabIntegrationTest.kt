@@ -7,6 +7,13 @@ import com.aether.app.engineeringlab.security.SecurityScanEngine
 import com.aether.app.engineeringlab.security.Severity
 import com.aether.app.engineeringlab.supply.Distribution
 import com.aether.app.engineeringlab.supply.SupplyChainAuditor
+import com.aether.app.engineeringlab.testing.TestRunTracker
+import com.aether.app.engineeringlab.workspaces.ChangeComparison
+import com.aether.app.engineeringlab.workspaces.WorktreeParsing
+import com.aether.app.engineeringlab.eval.Attempt
+import com.aether.app.engineeringlab.eval.EvaluationReport
+import com.aether.app.engineeringlab.eval.ModelTarget
+import com.aether.app.engineeringlab.eval.Ranking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,6 +28,15 @@ import org.junit.Test
  * cannot see.
  */
 class LabIntegrationTest {
+
+    private val task = com.aether.app.engineeringlab.eval.BenchmarkSuite.tasks.first { it.id == "kotlin-parse" }
+
+    private val goodAnswer = """
+        fun parsePort(raw: String): Int? {
+            val value = raw.toIntOrNull() ?: return null
+            return if (value in 1..65535) value else null
+        }
+    """.trimIndent()
 
     private val manifest = """
         <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
@@ -118,5 +134,70 @@ class LabIntegrationTest {
         assertEquals(Severity.HIGH, mismatch?.severity)
         assertTrue(mismatch!!.detail.contains("com.example.legacy"))
         assertTrue(mismatch.detail.contains("com.example.app"))
+    }
+
+    @Test
+    fun `workspaces and the test lab describe the same project`() {
+        // A worktree listing, a status listing and a test-path listing all come from one project.
+        val worktrees = WorktreeParsing.parseWorktreeList(
+            """
+            worktree /repo
+            HEAD 1111111111111111111111111111111111111111
+            branch refs/heads/main
+
+            worktree /repo-lab
+            HEAD 2222222222222222222222222222222222222222
+            branch refs/heads/engineering-lab
+            """.trimIndent(),
+        )
+        val mainStatus = WorktreeParsing.parseStatus(" M app/build.gradle.kts\n?? notes.md\n")
+        val labStatus = WorktreeParsing.parseStatus("UU app/build.gradle.kts\n")
+
+        assertEquals(2, worktrees.size)
+        assertEquals(listOf("main", "engineering-lab"), worktrees.mapNotNull { it.branchShort })
+        assertTrue("the second worktree must be clean of conflicts", mainStatus.none { it.conflicted })
+        assertTrue(labStatus.single().conflicted)
+        // The same file in both worktrees is the merge conflict a reviewer has to see.
+        assertEquals(listOf("app/build.gradle.kts"), ChangeComparison.overlap(mainStatus, labStatus))
+
+        // The test lab reads the same tree: the module it runs is the module those paths belong to.
+        val testPaths = listOf(
+            "app/src/test/java/com/example/AppTest.kt",
+            "app/src/main/java/com/example/App.kt",
+        )
+        assertEquals(":app", TestRunTracker.moduleOf(testPaths))
+        assertEquals(
+            listOf("app/build/test-results/testDebugUnitTest"),
+            TestRunTracker.resultDirectories(TestRunTracker.modulesOf(testPaths)),
+        )
+        // And the release manager reads the same build file the worktree status reported as changed.
+        assertTrue(mainStatus.any { it.path == "app/build.gradle.kts" })
+        val config = GradleReleaseParser.parse("app/build.gradle.kts", buildScript)
+        assertEquals(12, config.versionCode)
+    }
+
+    @Test
+    fun `two providers serving the same model are ranked separately`() {
+        val direct = ModelTarget(id = "gpt-5.1-mini", label = "OpenAI", providerId = "openai")
+        val gateway = ModelTarget(id = "gpt-5.1-mini", label = "Gateway", providerId = "openrouter")
+        val report = EvaluationReport(
+            attempts = listOf(
+                Attempt(direct, task, ok = true, text = goodAnswer, latencyMs = 400, inputTokens = 1_000, outputTokens = 500),
+                Attempt(gateway, task, ok = true, text = goodAnswer, latencyMs = 900, inputTokens = 1_000, outputTokens = 500),
+            ),
+            startedAtMillis = 0,
+            finishedAtMillis = 1,
+        )
+        val metrics = Ranking.metrics(report)
+
+        assertEquals(2, metrics.size)
+        assertEquals(setOf("openai/gpt-5.1-mini", "openrouter/gpt-5.1-mini"), metrics.map { it.model.key }.toSet())
+        // Both are priced from the same model table when no provider table overrides them, but each
+        // keeps its own latency, so they do not collapse into one row.
+        assertTrue(metrics.first { it.model.providerId == "openai" }.averageLatencyMs <
+            metrics.first { it.model.providerId == "openrouter" }.averageLatencyMs)
+        val ranked = Ranking.rank(metrics)
+        assertEquals(2, ranked.size)
+        assertEquals("openai", ranked.first().metrics.model.providerId)
     }
 }
