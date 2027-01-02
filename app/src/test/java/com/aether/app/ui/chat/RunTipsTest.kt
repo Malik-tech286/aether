@@ -13,10 +13,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RunTipsTest {
-    private val settings = AppSettings()
+    // The tips are off until the user turns them on, so the rotation tests ask for them explicitly.
+    private val settings = AppSettings().copy(runTipsEnabled = true)
 
     @Test fun idsAreUnique() {
         assertEquals(RunTips.all.size, RunTips.all.map { it.id }.toSet().size)
+    }
+
+    @Test fun tipsAreOffUntilTheUserTurnsThemOn() {
+        assertNull(RunTips.next(AppSettings(), isChat = true))
     }
 
     @Test fun turningTipsOffShowsNothing() {

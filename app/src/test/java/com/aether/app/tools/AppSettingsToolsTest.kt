@@ -233,7 +233,9 @@ class AppSettingsToolsTest {
         }
         val stricter = args("""{"changes":[{"key":"permission_mode","value":"CONFIRM_ALL"}]}""")
         assertEquals(listOf("permission_mode"), tool().plan(stricter, defaults).changes.map { it.setting.key })
-        assertNotNull(tool().approvalPreview(stricter, PermissionMode.FULL_ACCESS))
+        // A preview is offered only when the agent is allowed to change settings at all.
+        val allowed = defaults.copy(agentSettingsAccess = AgentSettingsAccess.ALLOWED)
+        assertNotNull(tool(allowed).approvalPreview(stricter, PermissionMode.FULL_ACCESS))
     }
 
     @Test fun moreAreasAreReachableAndPrivacyOrReachChangesAsk() {
