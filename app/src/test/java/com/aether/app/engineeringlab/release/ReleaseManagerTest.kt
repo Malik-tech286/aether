@@ -320,4 +320,33 @@ class ReleaseManagerTest {
         assertEquals(5, config.versionCode)
         assertEquals(false, config.releaseMinify)
     }
+
+    @Test
+    fun `a manifest package that matches the namespace is not a finding`() {
+        // applicationId carries a suffix, namespace does not; the manifest names the namespace.
+        val script = """
+            android {
+                namespace = "com.example.app"
+                defaultConfig {
+                    applicationId = "com.example.app.pro"
+                    versionCode = 4
+                    versionName = "0.4"
+                }
+            }
+        """.trimIndent()
+        val config = GradleReleaseParser.parse("app/build.gradle.kts", script)
+            .copy(manifestPackage = "com.example.app")
+        val checks = ReleaseReadiness.check(config)
+
+        assertTrue(
+            "a namespace that differs from applicationId is legal and must not be reported",
+            checks.none { it.id == "release.manifest_package_mismatch" },
+        )
+    }
+
+    @Test
+    fun `a manifest without a package attribute is not a finding`() {
+        val config = GradleReleaseParser.parse("app/build.gradle.kts", buildScript)
+        assertTrue(ReleaseReadiness.check(config).none { it.id == "release.manifest_package_mismatch" })
+    }
 }

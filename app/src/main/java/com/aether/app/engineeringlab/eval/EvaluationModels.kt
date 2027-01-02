@@ -149,19 +149,50 @@ object CodeScorer {
     fun toolCallValid(answer: String): Boolean = ToolCallParser.parse(answer) != null
 }
 
-/** Extracts a tool call from a model answer, tolerating a code fence around it. */
+/**
+ * Extracts a tool call from a model answer, tolerating a code fence around it.
+ *
+ * This is a real JSON parse, not a field regex. A regex accepted `{"name":"a","arguments":{}}` with a
+ * stray trailing brace, a duplicated key, or an `arguments` value that was never valid JSON, and a
+ * benchmark that scores tool-call reliability on that tells you the wrong thing about a model.
+ */
 object ToolCallParser {
 
     data class ToolCall(val name: String, val arguments: String)
 
-    private val nameField = Regex(""""name"\s*:\s*"([^"]+)"""")
-    private val argumentsField = Regex(""""arguments"\s*:\s*(\{.*}|"[^"]*")""", setOf(RegexOption.DOT_MATCHES_ALL))
-
     fun parse(answer: String): ToolCall? {
-        val text = answer.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val text = stripFence(answer)
         if (!text.startsWith("{") || !text.endsWith("}")) return null
-        val name = nameField.find(text)?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: return null
-        val arguments = argumentsField.find(text)?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: return null
+        val root = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(text) }.getOrNull()
+            as? kotlinx.serialization.json.JsonObject ?: return null
+        val name = (root["name"] as? kotlinx.serialization.json.JsonPrimitive)
+            ?.takeIf { it.isString }
+            ?.content
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val arguments = when (val value = root["arguments"]) {
+            is kotlinx.serialization.json.JsonObject -> value.toString()
+            // Some providers send the arguments as a JSON string; it still has to parse as an object.
+            is kotlinx.serialization.json.JsonPrimitive -> {
+                if (!value.isString) return null
+                val inner = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(value.content) }.getOrNull()
+                (inner as? kotlinx.serialization.json.JsonObject)?.toString() ?: return null
+            }
+            else -> return null
+        }
+        // An empty object is a real (if useless) argument list; it is not a parse failure.
         return ToolCall(name, arguments)
+    }
+
+    /** Removes one surrounding code fence, keeping the JSON inside it. */
+    private fun stripFence(answer: String): String {
+        var text = answer.trim()
+        if (text.startsWith("```")) {
+            text = text.removePrefix("```")
+            // Drop an optional language tag on the opening fence line.
+            text = text.substringAfter('\n', text)
+            if (text.endsWith("```")) text = text.removeSuffix("```")
+        }
+        return text.trim()
     }
 }

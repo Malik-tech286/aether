@@ -259,4 +259,27 @@ class TestLabTest {
         assertEquals(":app", TestRunTracker.moduleOf(emptyList()))
         assertEquals(listOf("app/build/test-results/testDebugUnitTest"), TestRunTracker.resultDirectories(emptyList()))
     }
+
+    @Test
+    fun `tests in the root project run the root task and read the root results`() {
+        val paths = listOf("src/test/java/com/example/RootTest.kt")
+        assertEquals(listOf(":"), TestRunTracker.modulesOf(paths))
+        assertEquals(":", TestRunTracker.moduleOf(paths))
+        val command = TestRunTracker.command(":")
+        assertTrue(command.startsWith("rm -rf build/test-results/testDebugUnitTest && "))
+        assertTrue(command.contains("./gradlew testDebugUnitTest --console=plain"))
+        assertFalse("a root project must not be sent to :app", command.contains(":app:testDebugUnitTest"))
+        assertEquals(listOf("build/test-results/testDebugUnitTest"), TestRunTracker.resultDirectories(listOf(":")))
+    }
+
+    @Test
+    fun `a report with no test cases is not a pass`() {
+        val empty = JUnitXmlParser.parse("""<testsuite name="com.example.Empty" tests="0" failures="0" errors="0"></testsuite>""")
+        assertEquals(0, empty.total)
+        assertEquals(TestRunStatus.NO_RESULTS, TestRunTracker.classify(exitCode = 0, timedOut = false, cancelled = false, summary = empty))
+        assertEquals(TestRunStatus.NO_RESULTS, TestRunTracker.classify(exitCode = 0, timedOut = false, cancelled = false, summary = null))
+        // A run with real passes and no failures is the only PASSED case.
+        val real = JUnitXmlParser.parse("""<testsuite name="S" tests="1"><testcase name="ok"/></testsuite>""")
+        assertEquals(TestRunStatus.PASSED, TestRunTracker.classify(exitCode = 0, timedOut = false, cancelled = false, summary = real))
+    }
 }

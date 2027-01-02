@@ -65,12 +65,12 @@ class EvaluationLabTest {
 
     @Test
     fun `cost is computed only when the price and the tokens are known`() {
-        val cost = CostModel.estimate("claude-sonnet-4", 1_000_000, 1_000_000)
+        val cost = CostModel.DEFAULT.estimate("claude-sonnet-4", 1_000_000, 1_000_000)
         assertNotNull(cost)
         assertEquals(18.0, cost!!, 0.001)
-        assertNull(CostModel.estimate("some-unknown-model", 10, 10))
-        assertNull("no token counts means no estimate", CostModel.estimate("claude-sonnet", null, 10))
-        assertNull("a self-hosted model is unknown, not free", CostModel.estimate("llama-3.3", 1_000_000, 1_000_000))
+        assertNull(CostModel.DEFAULT.estimate("some-unknown-model", 10, 10))
+        assertNull("no token counts means no estimate", CostModel.DEFAULT.estimate("claude-sonnet", null, 10))
+        assertNull("a self-hosted model is unknown, not free", CostModel.DEFAULT.estimate("llama-3.3", 1_000_000, 1_000_000))
     }
 
     @Test
@@ -175,19 +175,19 @@ class EvaluationLabTest {
 
     @Test
     fun `model prices match the most specific entry`() {
-        assertEquals(0.25, CostModel.priceFor("gpt-5-mini")!!.inputPerMillion, 0.001)
-        assertEquals(2.0, CostModel.priceFor("gpt-5-mini")!!.outputPerMillion, 0.001)
-        assertEquals(1.25, CostModel.priceFor("gpt-5")!!.inputPerMillion, 0.001)
-        assertEquals(0.4, CostModel.priceFor("gpt-4.1-mini")!!.inputPerMillion, 0.001)
-        assertEquals(2.0, CostModel.priceFor("gpt-4.1")!!.inputPerMillion, 0.001)
-        assertEquals("a mini model must never be priced as its parent", 1.6, CostModel.priceFor("gpt-4.1-mini")!!.outputPerMillion, 0.001)
+        assertEquals(0.25, CostModel.DEFAULT.priceFor("gpt-5-mini")!!.inputPerMillion, 0.001)
+        assertEquals(2.0, CostModel.DEFAULT.priceFor("gpt-5-mini")!!.outputPerMillion, 0.001)
+        assertEquals(1.25, CostModel.DEFAULT.priceFor("gpt-5")!!.inputPerMillion, 0.001)
+        assertEquals(0.4, CostModel.DEFAULT.priceFor("gpt-4.1-mini")!!.inputPerMillion, 0.001)
+        assertEquals(2.0, CostModel.DEFAULT.priceFor("gpt-4.1")!!.inputPerMillion, 0.001)
+        assertEquals("a mini model must never be priced as its parent", 1.6, CostModel.DEFAULT.priceFor("gpt-4.1-mini")!!.outputPerMillion, 0.001)
     }
 
     @Test
     fun `a locally hosted model has no price instead of a free one`() {
-        assertNull("nothing here can prove local inference is free", CostModel.priceFor("llama-3.3-70b"))
-        assertNull(CostModel.priceFor("qwen2.5-coder"))
-        assertNull(CostModel.estimate("llama-3.3", 1_000_000, 1_000_000))
+        assertNull("nothing here can prove local inference is free", CostModel.DEFAULT.priceFor("llama-3.3-70b"))
+        assertNull(CostModel.DEFAULT.priceFor("qwen2.5-coder"))
+        assertNull(CostModel.DEFAULT.estimate("llama-3.3", 1_000_000, 1_000_000))
     }
 
     @Test
@@ -258,5 +258,61 @@ class EvaluationLabTest {
             ranked[1].score,
             1e-9,
         )
+    }
+
+    @Test
+    fun `malformed tool calls are rejected instead of guessed at`() {
+        val bad = listOf(
+            """{"name":"read_file","arguments":{}}}""",          // trailing brace
+            """{"name":123,"arguments":{}}""",                    // name is not a string
+            """{"name":"","arguments":{}}""",                     // empty name
+            """{"arguments":{"path":"x"}}""",                     // no name
+            """{"name":"read_file"}""",                           // no arguments
+            """{"name":"read_file","arguments":"not json"}""",    // arguments string is not JSON
+            """{"name":"read_file","arguments":[1,2]}""",         // arguments is not an object
+            """["read_file"]""",                                  // root is not an object
+            """{"name":"read_file","arguments":{"path":"x"}} extra""",
+        )
+        bad.forEach { answer ->
+            assertNull("must be rejected: $answer", ToolCallParser.parse(answer))
+        }
+        assertEquals(
+            "read_file",
+            ToolCallParser.parse("""{"name":"read_file","arguments":{"path":"build.gradle.kts"}}""")?.name,
+        )
+        // A provider that sends the arguments as a JSON string is still accepted.
+        assertEquals(
+            """{"path":"x"}""",
+            ToolCallParser.parse("""{"name":"read_file","arguments":"{\"path\":\"x\"}"}""")?.arguments,
+        )
+    }
+
+    @Test
+    fun `provider prices win over the model table`() {
+        val gateway = CostModel(
+            providerPrices = mapOf("openrouter" to mapOf("gpt-5.1" to ModelPrice(9.0, 9.0))),
+        )
+        assertEquals(9.0, gateway.priceFor("gpt-5.1", "openrouter")!!.inputPerMillion, 0.0)
+        // The same model on its own provider keeps the published price.
+        assertEquals(1.25, gateway.priceFor("gpt-5.1", "openai")!!.inputPerMillion, 0.0)
+        // A provider with no table of its own falls back to the model table.
+        assertEquals(1.25, gateway.priceFor("gpt-5.1", "custom-gateway")!!.inputPerMillion, 0.0)
+    }
+
+    @Test
+    fun `a partial token count is not reported as a complete total`() {
+        val model = ModelTarget("gpt-5.1-mini", "Priced", "openai")
+        val withUsage = Attempt(model, task, ok = true, text = goodAnswer, inputTokens = 1_000, outputTokens = 500)
+        val withoutUsage = Attempt(model, task, ok = true, text = goodAnswer)
+        val report = EvaluationReport(listOf(withUsage, withoutUsage), 0, 1)
+        val metrics = Ranking.metrics(report).single()
+
+        assertEquals(1, metrics.usageAttempts)
+        assertFalse("one of two calls reported usage", metrics.usageComplete)
+        assertNull("a cost from a partial count is not the model's cost", metrics.estimatedCostUsd)
+
+        val complete = Ranking.metrics(EvaluationReport(listOf(withUsage, withUsage), 0, 1)).single()
+        assertTrue(complete.usageComplete)
+        assertNotNull(complete.estimatedCostUsd)
     }
 }

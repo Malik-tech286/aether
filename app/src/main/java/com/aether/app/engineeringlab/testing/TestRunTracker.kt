@@ -30,27 +30,45 @@ object TestRunTracker {
         // Clearing only `app`'s directory would leave another module's last-run XML in place, which is
         // exactly how a stale green result gets shown. An empty module means "every module", so the
         // clear covers every results directory the tree has.
-        val clear = if (module.isBlank()) {
-            "find . -type d -path '*/build/test-results/testDebugUnitTest' -prune -exec rm -rf {} +"
-        } else {
-            "rm -rf " + module.removePrefix(":").replace(':', '/').ifBlank { "app" } +
-                "/build/test-results/testDebugUnitTest"
+        val clear = when {
+            module.isBlank() ->
+                "find . -type d -path '*/build/test-results/testDebugUnitTest' -prune -exec rm -rf {} +"
+            module.removePrefix(":").isBlank() -> "rm -rf build/test-results/testDebugUnitTest"
+            else ->
+                "rm -rf " + module.removePrefix(":").replace(':', '/') +
+                    "/build/test-results/testDebugUnitTest"
         }
         return clear + " && ./gradlew " + taskSelector(module) + " --console=plain"
     }
 
-    /** Every module that has unit tests, as Gradle paths: `app/src/test/...` gives `:app`. */
+    /**
+     * Every module that has unit tests, as Gradle paths: `app/src/test/...` gives `:app`.
+     *
+     * A path that starts with `src/test/` belongs to the root project, and the root project's task is
+     * `testDebugUnitTest` with no project prefix. Dropping those paths made a root-only project run
+     * `:app:testDebugUnitTest`, which fails on a project that has no `app` module.
+     */
     fun modulesOf(testPaths: List<String>): List<String> = testPaths.mapNotNull { path ->
-        val index = path.indexOf("/src/test/")
-        if (index <= 0) null else ":" + path.substring(0, index).replace('/', ':')
+        when {
+            path.startsWith("src/test/") -> ROOT
+            else -> {
+                val index = path.indexOf("/src/test/")
+                if (index <= 0) null else ":" + path.substring(0, index).replace('/', ':')
+            }
+        }
     }.distinct().sorted()
+
+    /** Marker for the root project, whose Gradle task carries no project prefix. */
+    const val ROOT: String = ":"
 
     /** Where the test task writes JUnit XML for [modules], relative to the workspace root. */
     fun resultDirectories(modules: List<String>): List<String> {
-        val paths = modules.map { it.removePrefix(":") }.filter { it.isNotBlank() }
-        return (if (paths.isEmpty()) listOf("app") else paths)
-            .map { it.replace(':', '/') + "/build/test-results/testDebugUnitTest" }
-            .distinct()
+        if (modules.isEmpty()) return listOf("app/build/test-results/testDebugUnitTest")
+        return modules.map { module ->
+            val path = module.removePrefix(":")
+            if (path.isBlank()) "build/test-results/testDebugUnitTest"
+            else path.replace(':', '/') + "/build/test-results/testDebugUnitTest"
+        }.distinct()
     }
 
     /** The module a test path belongs to: `app/src/test/...` means `:app`. */
@@ -72,7 +90,12 @@ object TestRunTracker {
     ): TestRunStatus = when {
         cancelled -> TestRunStatus.CANCELLED
         timedOut -> TestRunStatus.FAILED
+        // No report file at all says nothing about the tests, whatever the exit code was.
         summary == null -> TestRunStatus.NO_RESULTS
+        // A report that exists but holds no test case is never a pass: with a failing exit code it is
+        // a failed run, and with a zero exit code there is still nothing to claim.
+        summary.total == 0 ->
+            if (exitCode != null && exitCode != 0) TestRunStatus.FAILED else TestRunStatus.NO_RESULTS
         summary.failed > 0 -> TestRunStatus.FAILED
         exitCode != null && exitCode != 0 -> TestRunStatus.FAILED
         else -> TestRunStatus.PASSED

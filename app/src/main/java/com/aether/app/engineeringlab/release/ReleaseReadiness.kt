@@ -199,15 +199,20 @@ object ReleaseReadiness {
         }
 
         val manifestPackage = config.manifestPackage
-        if (manifestPackage != null && config.applicationId != null && manifestPackage != config.applicationId) {
+        // The manifest's package attribute names the R class and the component classes, so it is
+        // compared with the namespace. applicationId is the install identity and may legitimately
+        // differ (a suffix, a variant, a rebrand), which is why comparing it with the manifest
+        // package produced false alarms on projects that do exactly that.
+        val expectedPackage = config.namespace ?: config.applicationId
+        if (manifestPackage != null && expectedPackage != null && manifestPackage != expectedPackage) {
             add(
                 "release.manifest_package_mismatch",
-                "Manifest package differs from applicationId",
+                "Manifest package differs from the namespace",
                 Severity.HIGH,
-                "AndroidManifest.xml declares package \"$manifestPackage\" while applicationId is " +
-                    "\"${config.applicationId}\". The manifest package names the R class and the component " +
+                "AndroidManifest.xml declares package \"$manifestPackage\" while namespace is " +
+                    "\"$expectedPackage\". The manifest package names the R class and the component " +
                     "classes, so a build that disagrees with it ships components under the wrong id.",
-                "Remove the package attribute (AGP uses namespace) or make it match applicationId.",
+                "Remove the package attribute (AGP takes it from namespace) or make it match the namespace.",
             )
         }
 

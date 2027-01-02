@@ -206,6 +206,8 @@ data class TestLabSnapshot(
     val unitTestFiles: List<String>,
     val instrumentationTestFiles: List<String>,
     val lastRun: TestRunSummary? = null,
+    /** The same run split by the module that produced each report, so a total is never unattributed. */
+    val moduleSummaries: Map<String, TestRunSummary> = emptyMap(),
     /** Outcome of the run that produced [lastRun]; null before any run in this session. */
     val lastRunStatus: TestRunStatus? = null,
     val runId: String? = null,

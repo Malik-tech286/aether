@@ -306,15 +306,22 @@ class EngineeringLab(
         val output = result.rawOutput + "\n" + result.rawStderr
         val summaries = ArrayList<TestRunSummary>()
         // Read every module that has tests, not only `app`: a multi-module project writes its XML
-        // under each module's own build directory.
+        // under each module's own build directory. Each module keeps its own summary so a merged
+        // total can always be traced back to the module and the run that produced it.
         val modules = TestRunTracker.modulesOf(discovered.unitTestFiles)
-        for (relative in TestRunTracker.resultDirectories(modules)) {
-            val directory = runCatching { fs.resolve(relative) }.getOrNull() ?: continue
-            if (!directory.exists || !directory.isDirectory) continue
-            for (node in runCatching { directory.list() }.getOrDefault(emptyList())) {
-                if (!node.isFile || !node.name.endsWith(".xml") || node.length > 5_000_000) continue
-                runCatching { summaries += JUnitXmlParser.parse(node.readText()) }
+        val perModule = LinkedHashMap<String, TestRunSummary>()
+        for (module in modules) {
+            val moduleSummaries = ArrayList<TestRunSummary>()
+            for (relative in TestRunTracker.resultDirectories(listOf(module))) {
+                val directory = runCatching { fs.resolve(relative) }.getOrNull() ?: continue
+                if (!directory.exists || !directory.isDirectory) continue
+                for (node in runCatching { directory.list() }.getOrDefault(emptyList())) {
+                    if (!node.isFile || !node.name.endsWith(".xml") || node.length > 5_000_000) continue
+                    runCatching { moduleSummaries += JUnitXmlParser.parse(node.readText()) }
+                }
             }
+            if (moduleSummaries.isNotEmpty()) perModule[module] = JUnitXmlParser.merge(moduleSummaries)
+            summaries += moduleSummaries
         }
         val summary = if (summaries.isEmpty()) null else JUnitXmlParser.merge(summaries)
         val status = TestRunTracker.classify(
@@ -330,6 +337,7 @@ class EngineeringLab(
         }
         discovered.copy(
             lastRun = summary,
+            moduleSummaries = perModule,
             lastRunStatus = status,
             runId = runId,
             diagnostics = BuildLogParser.diagnostics(output),
