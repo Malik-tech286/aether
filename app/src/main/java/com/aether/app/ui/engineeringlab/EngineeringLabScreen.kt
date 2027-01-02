@@ -1306,7 +1306,7 @@ private fun ModelEvalPage(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val providers by container.providers.providers.collectAsStateWithLifecycle(initialValue = emptyList())
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
-    val cacheKey = com.aether.app.engineeringlab.LabStateCache.key("eval", workspace?.displayPath)
+    val cacheKey = com.aether.app.engineeringlab.LabStateCache.key("eval", null)
     var report by remember(cacheKey) { mutableStateOf<EvaluationReport?>(com.aether.app.engineeringlab.LabStateCache.get(cacheKey)) }
     var ranked by remember { mutableStateOf<List<com.aether.app.engineeringlab.eval.Ranking.Weighted>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
