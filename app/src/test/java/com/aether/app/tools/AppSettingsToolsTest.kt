@@ -226,8 +226,11 @@ class AppSettingsToolsTest {
     }
 
     @Test fun theAgentCanTightenPermissionsWithApprovalButNeverLoosenThem() = runBlocking {
+        // The default is already the loosest the agent may hold, so the refusal is only visible when
+        // the user has chosen something stricter.
+        val strict = defaults.copy(permissionMode = PermissionMode.CONFIRM_ALL)
         for (loose in listOf("FULL_AUTO", "FULL_ACCESS")) {
-            val plan = tool().plan(args("""{"changes":[{"key":"permission_mode","value":"$loose"}]}"""), defaults)
+            val plan = tool(strict).plan(args("""{"changes":[{"key":"permission_mode","value":"$loose"}]}"""), strict)
             assertTrue(plan.changes.isEmpty())
             assertEquals("AGENT", plan.todos.single().page)
         }

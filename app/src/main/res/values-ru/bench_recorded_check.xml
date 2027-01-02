@@ -1,9 +1,9 @@
 <resources>
-<string name="bench_recorded_check_title">Последняя записанная проверка проекта</string>
-<string name="bench_recorded_check_report">%1$s · %2$s (UTC)</string>
-<string name="bench_recorded_check_copy">Скопировать только статус</string>
-<string name="bench_recorded_check_running">Выполняется</string>
-<string name="bench_recorded_check_passed">Проверка пройдена</string>
-<string name="bench_recorded_check_failed">Проверка не пройдена</string>
-<string name="bench_recorded_check_interrupted">Проверка прервана</string>
+<string name="bench_recorded_check_title" translatable="false">Последняя записанная проверка проекта</string>
+<string name="bench_recorded_check_report" translatable="false">%1$s · %2$s (UTC)</string>
+<string name="bench_recorded_check_copy" translatable="false">Скопировать только статус</string>
+<string name="bench_recorded_check_running" translatable="false">Выполняется</string>
+<string name="bench_recorded_check_passed" translatable="false">Проверка пройдена</string>
+<string name="bench_recorded_check_failed" translatable="false">Проверка не пройдена</string>
+<string name="bench_recorded_check_interrupted" translatable="false">Проверка прервана</string>
 </resources>

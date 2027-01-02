@@ -1,8 +1,8 @@
 <resources>
-    <string name="review_changes_only">Только правки</string>
-    <string name="review_previous">Предыдущая правка</string>
-    <string name="review_next">Следующая правка</string>
-    <string name="review_block_count">Правок: %1$d</string>
-    <string name="review_position">%1$d / %2$d</string>
-    <string name="review_all">Показать все</string>
+    <string name="review_changes_only" translatable="false">Только правки</string>
+    <string name="review_previous" translatable="false">Предыдущая правка</string>
+    <string name="review_next" translatable="false">Следующая правка</string>
+    <string name="review_block_count" translatable="false">Правок: %1$d</string>
+    <string name="review_position" translatable="false">%1$d / %2$d</string>
+    <string name="review_all" translatable="false">Показать все</string>
 </resources>

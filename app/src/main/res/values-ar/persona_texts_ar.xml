@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="persona_group">الشخصية</string>
-    <string name="persona_title">الشخصية</string>
-    <string name="persona_summary">مين المساعد وإزاي بيتكلم. بتتبعت مع كل دردشة وكل طلب برمجة.</string>
-    <string name="persona_detail">اوصف المساعد بكلامك: اسمه، مين هو، بيتكلم إزاي، وبيتجنب إيه. بتنطبق على الدردشة والبرمجة. لو مسحت النص، الشخصية تتوقف.</string>
-    <string name="persona_field_label">نص الشخصية</string>
-    <string name="persona_note">الشخصية بتغيّر الاسم والأسلوب بس. مش بتغيّر أبدًا اللي المساعد يقدر يعمله.</string>
-    <string name="persona_reset">رجّع الافتراضي</string>
-    <string name="persona_value_default">افتراضي</string>
-    <string name="persona_value_custom">مخصص</string>
-    <string name="persona_value_off">مقفول</string>
+    <string name="persona_group" translatable="false">الشخصية</string>
+    <string name="persona_title" translatable="false">الشخصية</string>
+    <string name="persona_summary" translatable="false">مين المساعد وإزاي بيتكلم. بتتبعت مع كل دردشة وكل طلب برمجة.</string>
+    <string name="persona_detail" translatable="false">اوصف المساعد بكلامك: اسمه، مين هو، بيتكلم إزاي، وبيتجنب إيه. بتنطبق على الدردشة والبرمجة. لو مسحت النص، الشخصية تتوقف.</string>
+    <string name="persona_field_label" translatable="false">نص الشخصية</string>
+    <string name="persona_note" translatable="false">الشخصية بتغيّر الاسم والأسلوب بس. مش بتغيّر أبدًا اللي المساعد يقدر يعمله.</string>
+    <string name="persona_reset" translatable="false">رجّع الافتراضي</string>
+    <string name="persona_value_default" translatable="false">افتراضي</string>
+    <string name="persona_value_custom" translatable="false">مخصص</string>
+    <string name="persona_value_off" translatable="false">مقفول</string>
 </resources>

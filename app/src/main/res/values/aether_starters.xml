@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="aether_starter_title">What shall we work on?</string>
-    <string name="aether_starter_explore_label">Explore project</string>
-    <string name="aether_starter_explore_prompt">Inspect the current project and briefly explain its structure and important issues. Do not change files yet.</string>
-    <string name="aether_starter_server_label">Check server</string>
-    <string name="aether_starter_server_prompt">Inspect the selected server or workspace with read-only commands. Report results and suggest next steps.</string>
-    <string name="aether_starter_interface_label">Create interface</string>
-    <string name="aether_starter_interface_prompt">Help me create an interactive HTML interface. Clarify its purpose, then show a working preview in chat.</string>
-    <string name="aether_studio_wordmark">Aether Studio</string>
-    <string name="aether_studio_intro">You can edit your draft before sending.</string>
-    <string name="aether_starter_explore_hint">Find your way around before editing files.</string>
-    <string name="aether_starter_server_hint">Check its status without making changes.</string>
-    <string name="aether_starter_interface_hint">Sketch an idea and preview it in chat.</string>
-    <string name="aether_starter_prefill">Add draft to message</string>
-    <string name="aether_starter_send">Send prompt now</string>
+    <string name="aether_starter_title" translatable="false">What shall we work on?</string>
+    <string name="aether_starter_explore_label" translatable="false">Explore project</string>
+    <string name="aether_starter_explore_prompt" translatable="false">Inspect the current project and briefly explain its structure and important issues. Do not change files yet.</string>
+    <string name="aether_starter_server_label" translatable="false">Check server</string>
+    <string name="aether_starter_server_prompt" translatable="false">Inspect the selected server or workspace with read-only commands. Report results and suggest next steps.</string>
+    <string name="aether_starter_interface_label" translatable="false">Create interface</string>
+    <string name="aether_starter_interface_prompt" translatable="false">Help me create an interactive HTML interface. Clarify its purpose, then show a working preview in chat.</string>
+    <string name="aether_studio_wordmark" translatable="false">Aether Studio</string>
+    <string name="aether_studio_intro" translatable="false">You can edit your draft before sending.</string>
+    <string name="aether_starter_explore_hint" translatable="false">Find your way around before editing files.</string>
+    <string name="aether_starter_server_hint" translatable="false">Check its status without making changes.</string>
+    <string name="aether_starter_interface_hint" translatable="false">Sketch an idea and preview it in chat.</string>
+    <string name="aether_starter_prefill" translatable="false">Add draft to message</string>
+    <string name="aether_starter_send" translatable="false">Send prompt now</string>
 </resources>

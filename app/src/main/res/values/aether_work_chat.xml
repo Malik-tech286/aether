@@ -1,4 +1,4 @@
 <resources>
-    <string name="aether_segment_work">Work</string>
-    <string name="aether_segment_chat">Chat</string>
+    <string name="aether_segment_work" translatable="false">Work</string>
+    <string name="aether_segment_chat" translatable="false">Chat</string>
 </resources>

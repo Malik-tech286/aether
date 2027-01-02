@@ -1,5 +1,5 @@
 <resources>
-    <string name="aether_rate_reply_up">Хороший ответ (на этом устройстве)</string>
-    <string name="aether_rate_reply_down">Плохой ответ (на этом устройстве)</string>
-    <string name="aether_unsave_reply">Убрать из сохранённых</string>
+    <string name="aether_rate_reply_up" translatable="false">Хороший ответ (на этом устройстве)</string>
+    <string name="aether_rate_reply_down" translatable="false">Плохой ответ (на этом устройстве)</string>
+    <string name="aether_unsave_reply" translatable="false">Убрать из сохранённых</string>
 </resources>

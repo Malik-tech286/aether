@@ -1,13 +1,13 @@
 <resources>
-    <string name="folder_display_title">Вид папки</string>
-    <string name="folder_display_show">Показать</string>
-    <string name="folder_display_sort">Сортировка</string>
-    <string name="folder_display_all">Все элементы</string>
-    <string name="folder_display_files">Только файлы</string>
-    <string name="folder_display_folders">Только папки</string>
-    <string name="folder_display_ascending">Имя (А–Я)</string>
-    <string name="folder_display_descending">Имя (Я–А)</string>
-    <string name="folder_display_extension">Расширение файла</string>
-    <string name="folder_display_reset">Сбросить</string>
-    <string name="folder_display_no_kind">Нет элементов этого типа</string>
+    <string name="folder_display_title" translatable="false">Вид папки</string>
+    <string name="folder_display_show" translatable="false">Показать</string>
+    <string name="folder_display_sort" translatable="false">Сортировка</string>
+    <string name="folder_display_all" translatable="false">Все элементы</string>
+    <string name="folder_display_files" translatable="false">Только файлы</string>
+    <string name="folder_display_folders" translatable="false">Только папки</string>
+    <string name="folder_display_ascending" translatable="false">Имя (А–Я)</string>
+    <string name="folder_display_descending" translatable="false">Имя (Я–А)</string>
+    <string name="folder_display_extension" translatable="false">Расширение файла</string>
+    <string name="folder_display_reset" translatable="false">Сбросить</string>
+    <string name="folder_display_no_kind" translatable="false">Нет элементов этого типа</string>
 </resources>

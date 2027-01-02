@@ -1,5 +1,5 @@
 <resources>
-    <string name="aether_rate_reply_up">Good response (on this device)</string>
-    <string name="aether_rate_reply_down">Bad response (on this device)</string>
-    <string name="aether_unsave_reply">Remove saved answer</string>
+    <string name="aether_rate_reply_up" translatable="false">Good response (on this device)</string>
+    <string name="aether_rate_reply_down" translatable="false">Bad response (on this device)</string>
+    <string name="aether_unsave_reply" translatable="false">Remove saved answer</string>
 </resources>

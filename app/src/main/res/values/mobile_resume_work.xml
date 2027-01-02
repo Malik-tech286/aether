@@ -1,3 +1,3 @@
 <resources>
-    <string name="mobile_resume_work">Resume last work chat</string>
+    <string name="mobile_resume_work" translatable="false">Resume last work chat</string>
 </resources>

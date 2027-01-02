@@ -1,4 +1,4 @@
 <resources>
-    <string name="aether_model_config_title">Настройка</string>
-    <string name="aether_model_config_effort">Усилие</string>
+    <string name="aether_model_config_title" translatable="false">Настройка</string>
+    <string name="aether_model_config_effort" translatable="false">Усилие</string>
 </resources>

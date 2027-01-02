@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="aether_compact_model">Модель</string>
-    <string name="aether_thinking_none">Выкл.</string>
-    <string name="aether_thinking_medium">Средний</string>
-    <string name="aether_thinking_large">Очень высокий</string>
-    <string name="aether_thinking_maximum">Максимальный</string>
-    <string name="aether_thinking_on">Включено</string>
+    <string name="aether_compact_model" translatable="false">Модель</string>
+    <string name="aether_thinking_none" translatable="false">Выкл.</string>
+    <string name="aether_thinking_medium" translatable="false">Средний</string>
+    <string name="aether_thinking_large" translatable="false">Очень высокий</string>
+    <string name="aether_thinking_maximum" translatable="false">Максимальный</string>
+    <string name="aether_thinking_on" translatable="false">Включено</string>
 </resources>

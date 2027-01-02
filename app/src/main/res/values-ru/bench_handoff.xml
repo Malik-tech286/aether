@@ -1,13 +1,13 @@
 <resources>
-    <string name="bench_handoff_templates">Добавить шаблон в черновик</string>
-    <string name="bench_handoff_count">%1$d / %2$d символов</string>
-    <string name="bench_handoff_progress">Ход проекта</string>
-    <string name="bench_handoff_bug">Разбор ошибки</string>
-    <string name="bench_handoff_goal">Цель</string>
-    <string name="bench_handoff_done">Что сделано</string>
-    <string name="bench_handoff_evidence">Проверки и результаты</string>
-    <string name="bench_handoff_next">Следующий шаг</string>
-    <string name="bench_handoff_symptom">Фактическое поведение</string>
-    <string name="bench_handoff_expected">Ожидаемое поведение</string>
-    <string name="bench_handoff_checked">Что уже проверено</string>
+    <string name="bench_handoff_templates" translatable="false">Добавить шаблон в черновик</string>
+    <string name="bench_handoff_count" translatable="false">%1$d / %2$d символов</string>
+    <string name="bench_handoff_progress" translatable="false">Ход проекта</string>
+    <string name="bench_handoff_bug" translatable="false">Разбор ошибки</string>
+    <string name="bench_handoff_goal" translatable="false">Цель</string>
+    <string name="bench_handoff_done" translatable="false">Что сделано</string>
+    <string name="bench_handoff_evidence" translatable="false">Проверки и результаты</string>
+    <string name="bench_handoff_next" translatable="false">Следующий шаг</string>
+    <string name="bench_handoff_symptom" translatable="false">Фактическое поведение</string>
+    <string name="bench_handoff_expected" translatable="false">Ожидаемое поведение</string>
+    <string name="bench_handoff_checked" translatable="false">Что уже проверено</string>
 </resources>

@@ -1,13 +1,13 @@
 <resources>
-    <string name="bench_handoff_templates">Append a draft template</string>
-    <string name="bench_handoff_count">%1$d / %2$d characters</string>
-    <string name="bench_handoff_progress">Project progress</string>
-    <string name="bench_handoff_bug">Bug investigation</string>
-    <string name="bench_handoff_goal">Goal</string>
-    <string name="bench_handoff_done">Completed work</string>
-    <string name="bench_handoff_evidence">Checks and results</string>
-    <string name="bench_handoff_next">Next step</string>
-    <string name="bench_handoff_symptom">Observed behavior</string>
-    <string name="bench_handoff_expected">Expected behavior</string>
-    <string name="bench_handoff_checked">Already checked</string>
+    <string name="bench_handoff_templates" translatable="false">Append a draft template</string>
+    <string name="bench_handoff_count" translatable="false">%1$d / %2$d characters</string>
+    <string name="bench_handoff_progress" translatable="false">Project progress</string>
+    <string name="bench_handoff_bug" translatable="false">Bug investigation</string>
+    <string name="bench_handoff_goal" translatable="false">Goal</string>
+    <string name="bench_handoff_done" translatable="false">Completed work</string>
+    <string name="bench_handoff_evidence" translatable="false">Checks and results</string>
+    <string name="bench_handoff_next" translatable="false">Next step</string>
+    <string name="bench_handoff_symptom" translatable="false">Observed behavior</string>
+    <string name="bench_handoff_expected" translatable="false">Expected behavior</string>
+    <string name="bench_handoff_checked" translatable="false">Already checked</string>
 </resources>

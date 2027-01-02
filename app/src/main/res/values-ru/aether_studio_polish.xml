@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="aether_code_wrap">Перенос строк</string>
-    <string name="aether_code_collapse">Свернуть код</string>
+    <string name="aether_code_wrap" translatable="false">Перенос строк</string>
+    <string name="aether_code_collapse" translatable="false">Свернуть код</string>
 </resources>
