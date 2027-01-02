@@ -44,6 +44,27 @@ App data may be included in backups handled by your device's backup system
 and your Google account settings. You can turn that off in your device's
 backup settings.
 
+## Aether Engineering Lab
+
+The Engineering Lab runs on the project you open, on this device. Its checks read files in the
+workspace and do not upload them. Three features use the network, and only when you press their
+button:
+
+- **Supply Chain: Check advisories.** Sends package names, versions and ecosystems to `osv.dev`
+  (Google's Open Source Vulnerabilities database), in one batch request. No file path, no source
+  line, no project name and no secret is included. The request body is built by
+  `OsvClient.buildQueryBody`, and a test asserts that no path can reach it.
+- **Model Evaluation: Run benchmark.** Sends the benchmark prompts to the model providers you have
+  configured, through the same connection and key the chat uses. Their own terms and retention apply
+  to those requests, exactly as they do for a normal chat message.
+- **Nothing else.** Security scans, test discovery, Gradle runs, git worktree operations, release
+  checks and SBOM export all stay on the device.
+
+Reports you export (JSON security report, HTML report, CycloneDX/SPDX SBOM) are written to the app's
+cache directory and handed to the system share sheet only when you choose to share them. Credentials
+found by the Security Center are masked in every report: the provider prefix and a SHA-256
+fingerprint are kept, the secret itself is not.
+
 ## Children
 
 The app is a developer and power-user tool and is not directed at children
@@ -58,3 +79,10 @@ change will be reflected in the app's store listing.
 
 Questions or concerns: open an issue at
 https://github.com/Sanuu7/Aether/issues
+### Engineering Lab
+
+The lab reads the project the user has open and runs on the device. The one request it can make is
+an advisory lookup to osv.dev, which carries package names, versions and ecosystems and nothing else,
+and only after the user taps the button. Benchmark runs send the suite's own prompts to the model
+providers the user already configured, through the same connection and key the chat uses. The Test
+Lab's crash analysis reads pasted logcat text on the device and never uploads it.

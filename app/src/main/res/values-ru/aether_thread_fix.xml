@@ -1,7 +1,7 @@
 <resources>
-    <string name="aether_aside_text_only">Боковые вопросы принимают только текст. Убери вложения или отправь черновик в основной чат.</string>
-    <string name="aether_edit_concept_prefix">Доработай этот концепт:</string>
-    <string name="aether_edit_concept_prompt">Доработай этот концепт.</string>
-    <string name="aether_help_response_prompt">Помоги разобраться с этим ответом.</string>
-    <string name="aether_markdown_link">Ссылка</string>
+    <string name="aether_aside_text_only" translatable="false">Боковые вопросы принимают только текст. Убери вложения или отправь черновик в основной чат.</string>
+    <string name="aether_edit_concept_prefix" translatable="false">Доработай этот концепт:</string>
+    <string name="aether_edit_concept_prompt" translatable="false">Доработай этот концепт.</string>
+    <string name="aether_help_response_prompt" translatable="false">Помоги разобраться с этим ответом.</string>
+    <string name="aether_markdown_link" translatable="false">Ссылка</string>
 </resources>

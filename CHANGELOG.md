@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased — Engineering Lab review round 2
+
+### Fixed
+
+- **Test Lab**: tests that live in the root project were dropped by module discovery, so a root-only project ran `:app:testDebugUnitTest` and failed; the root project now runs its own task and its own results directory. A report file that exists but holds no test case is no longer shown as a pass. Each module keeps its own summary, so a merged total is always attributable to a module and to a run id.
+- **Model Evaluation**: a token total computed from only some calls was presented as the model's total; usage coverage is now explicit and the cost stays unknown until every call reported usage. Prices are per provider, so the same model through a gateway is priced separately. The tool-call check is a real JSON parse instead of field regexes.
+- **Release Manager**: the manifest package is compared with the namespace rather than applicationId, so a legitimate applicationId suffix no longer raises a false blocker.
+- **Release signing** (from the previous round): the fallback chain now ends at the keystore CI actually restores, so `:app:assembleRelease` signs with the stable key again.
+- **Lab resources** (from the previous round): two strings with a bare apostrophe broke `:app:mergeDebugResources`; they are escaped, and the lab's strings are marked not-yet-translated so the localization parity tests pass.
+
+### Added
+
+- Integration tests that run Workspaces, Model Evaluation and the Test Lab over the same project as the security, supply-chain and release systems.
+
+## Unreleased — Aether Engineering Lab
+
+### Added
+
+- **Engineering Lab, one section for six systems**: Security Center (secrets, manifest exposure, dangerous permissions, WebView, HTTP/TLS), Supply Chain Auditor (Gradle, npm and pip inventories, licences, SBOM in CycloneDX and SPDX, optional osv.dev advisories), Release Manager (version, signing, minification, readiness, APK size), Isolated Agent Workspaces (git worktrees, branches, conflicts, review), Model Evaluation Lab (real benchmark calls through the configured providers, quality, latency, cost, tool-call reliability) and Android Test Lab (test discovery, Gradle unit-test runs read from JUnit XML, build diagnostics, logcat crash analysis). Everything runs on the device against the open project; the only call that leaves it is an advisory lookup, and the page asks first.
+- The lab's results survive a rotation: each page keeps its newest result for the life of the process.
+
+### Fixed
+
+- Test Lab read only the `app` module's JUnit XML and cleared only its results directory, so a multi-module project showed a stale or missing report.
+- A benchmark call with no answer blocked the run instead of being recorded as a failed attempt.
+- A model with no published price was ranked above an identical priced model.
+- Worktree branch and ahead/behind were parsed and never shown.
+- A Groovy `build.gradle` module was reported as having no version and no minification.
+- A manifest `package` that disagrees with `applicationId` is now a release blocker.
+
 ## 4.1 (2026-11-25)
 
 ### Added

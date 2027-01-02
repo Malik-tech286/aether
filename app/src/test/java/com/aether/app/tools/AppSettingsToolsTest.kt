@@ -226,14 +226,19 @@ class AppSettingsToolsTest {
     }
 
     @Test fun theAgentCanTightenPermissionsWithApprovalButNeverLoosenThem() = runBlocking {
+        // The default is already the loosest the agent may hold, so the refusal is only visible when
+        // the user has chosen something stricter.
+        val strict = defaults.copy(permissionMode = PermissionMode.CONFIRM_ALL)
         for (loose in listOf("FULL_AUTO", "FULL_ACCESS")) {
-            val plan = tool().plan(args("""{"changes":[{"key":"permission_mode","value":"$loose"}]}"""), defaults)
+            val plan = tool(strict).plan(args("""{"changes":[{"key":"permission_mode","value":"$loose"}]}"""), strict)
             assertTrue(plan.changes.isEmpty())
             assertEquals("AGENT", plan.todos.single().page)
         }
         val stricter = args("""{"changes":[{"key":"permission_mode","value":"CONFIRM_ALL"}]}""")
         assertEquals(listOf("permission_mode"), tool().plan(stricter, defaults).changes.map { it.setting.key })
-        assertNotNull(tool().approvalPreview(stricter, PermissionMode.FULL_ACCESS))
+        // A preview is offered only when the agent is allowed to change settings at all.
+        val allowed = defaults.copy(agentSettingsAccess = AgentSettingsAccess.ALLOWED)
+        assertNotNull(tool(allowed).approvalPreview(stricter, PermissionMode.FULL_ACCESS))
     }
 
     @Test fun moreAreasAreReachableAndPrivacyOrReachChangesAsk() {

@@ -1,8 +1,8 @@
 <resources>
-    <string name="aether_automation_search_history">Search run history</string>
-    <string name="aether_automation_search_empty">No titles match your search</string>
-    <string name="aether_automation_search_tasks">Search tasks</string>
-    <string name="aether_scheduled_no_tasks">No tasks yet</string>
-    <string name="aether_scheduled_add_hint">Tap + to schedule a task.</string>
-    <string name="aether_scheduled_menu">New task and schedule actions</string>
+    <string name="aether_automation_search_history" translatable="false">Search run history</string>
+    <string name="aether_automation_search_empty" translatable="false">No titles match your search</string>
+    <string name="aether_automation_search_tasks" translatable="false">Search tasks</string>
+    <string name="aether_scheduled_no_tasks" translatable="false">No tasks yet</string>
+    <string name="aether_scheduled_add_hint" translatable="false">Tap + to schedule a task.</string>
+    <string name="aether_scheduled_menu" translatable="false">New task and schedule actions</string>
 </resources>

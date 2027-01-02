@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="engineering_lab_title" translatable="false">Aether Engineering Lab</string>
+    <string name="engineering_lab_short" translatable="false">Aether Lab</string>
+    <string name="engineering_lab_intro" translatable="false">Six engineering systems that run on the project you have open, on this device. Nothing is uploaded.</string>
+    <string name="engineering_lab_no_workspace" translatable="false">Open a project or workspace first, then come back here.</string>
+    <string name="engineering_lab_status_ready" translatable="false">Ready</string>
+    <string name="engineering_lab_status_pending" translatable="false">Not yet</string>
+    <string name="engineering_lab_not_ready" translatable="false">This system is not implemented yet.</string>
+    <string name="engineering_lab_scan" translatable="false">Scan project</string>
+    <string name="engineering_lab_scanning" translatable="false">Scanning… %1$d files</string>
+    <string name="engineering_lab_security_hint" translatable="false">Run a scan to check this project for committed secrets, manifest exposure, dangerous permissions, WebView settings and TLS problems. Findings include the file and line, and every credential is masked.</string>
+    <string name="engineering_lab_search" translatable="false">Search findings</string>
+    <string name="engineering_lab_result_line" translatable="false">%1$d files scanned · %2$d ms · %3$d shown</string>
+    <string name="engineering_lab_no_findings" translatable="false">No findings match this filter.</string>
+    <string name="engineering_lab_supply_scan" translatable="false">Scan dependencies</string>
+    <string name="engineering_lab_supply_online" translatable="false">Check advisories</string>
+    <string name="engineering_lab_supply_hint" translatable="false">Scan the build files to list Gradle, Maven, npm and Python dependencies, their licence obligations and an SBOM. Nothing is uploaded by a scan.</string>
+    <string name="engineering_lab_supply_summary" translatable="false">%1$d dependencies · %2$d direct · %3$d transitive</string>
+    <string name="engineering_lab_supply_online_note" translatable="false">Checking advisories sends package names, versions and ecosystems to osv.dev. No source file, path or secret is sent.</string>
+    <string name="engineering_lab_supply_advisories" translatable="false">Advisories: %1$d dependencies affected, %2$d critical or high</string>
+    <string name="engineering_lab_supply_licenses" translatable="false">Licence obligations</string>
+    <string name="engineering_lab_supply_warnings" translatable="false">Notes</string>
+    <string name="engineering_lab_release_scan" translatable="false">Check release config</string>
+    <string name="engineering_lab_release_hint" translatable="false">Read the Android module build script and check what a release build would actually be: version, signing, debuggable, minification, application id.</string>
+    <string name="engineering_lab_release_version" translatable="false">versionCode %1$s · versionName %2$s</string>
+    <string name="engineering_lab_release_sdk" translatable="false">minSdk %1$s · targetSdk %2$s · compileSdk %3$s</string>
+    <string name="engineering_lab_release_no_app_id" translatable="false">No applicationId declared</string>
+    <string name="engineering_lab_release_ready" translatable="false">No blocking findings in this release config.</string>
+    <string name="engineering_lab_release_blocked" translatable="false">%1$d blocking findings before this release can ship.</string>
+    <string name="engineering_lab_release_bump" translatable="false">Version bump preview</string>
+    <string name="engineering_lab_release_bump_preview" translatable="false">Would become versionCode %1$s, versionName %2$s</string>
+    <string name="engineering_lab_release_bump_readonly" translatable="false">Preview only. Nothing has been written to the build script.</string>
+    <string name="engineering_lab_workspaces_refresh" translatable="false">Refresh</string>
+    <string name="engineering_lab_workspaces_create" translatable="false">New workspace</string>
+    <string name="engineering_lab_workspaces_task" translatable="false">Task name</string>
+    <string name="engineering_lab_workspaces_create_confirm" translatable="false">Create</string>
+    <string name="engineering_lab_workspaces_remove" translatable="false">Remove</string>
+    <string name="engineering_lab_workspaces_remove_confirm" translatable="false">Remove %1$s? It is %2$s.</string>
+    <string name="engineering_lab_workspaces_remove_confirm_action" translatable="false">Remove</string>
+    <string name="engineering_lab_workspaces_refused" translatable="false">Removal refused</string>
+    <string name="engineering_lab_workspaces_force" translatable="false">Remove anyway</string>
+    <string name="engineering_lab_workspaces_detached" translatable="false">detached HEAD</string>
+    <string name="engineering_lab_workspaces_empty" translatable="false">No worktrees beyond the main checkout.</string>
+    <string name="engineering_lab_workspaces_hint" translatable="false">List this repository\'s git worktrees, see which hold uncommitted work or conflicts, and create an isolated workspace on its own branch.</string>
+    <string name="engineering_lab_eval_run" translatable="false">Run benchmark</string>
+    <string name="engineering_lab_eval_progress" translatable="false">%1$d / %2$d calls</string>
+    <string name="engineering_lab_eval_hint" translatable="false">Pick two or more configured providers. Every model gets the same five tasks, and the ranking weighs quality, success, latency and cost. Calls are real and use your saved keys.</string>
+    <string name="engineering_lab_eval_no_providers" translatable="false">No provider is configured yet. Add one in Settings, then come back.</string>
+    <string name="engineering_lab_eval_no_model" translatable="false">no model selected</string>
+    <string name="engineering_lab_eval_ranking" translatable="false">Ranking</string>
+    <string name="engineering_lab_eval_metrics" translatable="false">%1$d of %2$d calls succeeded · quality %3$d/100 · %4$d ms average</string>
+    <string name="engineering_lab_eval_cost" translatable="false">Estimated cost: $%1$.4f</string>
+    <string name="engineering_lab_eval_tools" translatable="false">Tool call format correct: %1$d%%</string>
+    <string name="engineering_lab_eval_duration" translatable="false">Run took %1$d ms</string>
+    <string name="engineering_lab_tests_discover" translatable="false">Discover tests</string>
+    <string name="engineering_lab_tests_run" translatable="false">Run unit tests</string>
+    <string name="engineering_lab_tests_running" translatable="false">Running the project\'s Gradle test task. This can take minutes.</string>
+    <string name="engineering_lab_tests_hint" translatable="false">Find the unit and instrumentation tests this project already has, then run the unit tests through its own Gradle task and read the JUnit report it writes.</string>
+    <string name="engineering_lab_tests_found" translatable="false">%1$d unit test files · %2$d instrumentation test files</string>
+    <string name="engineering_lab_tests_result" translatable="false">%1$d passed · %2$d failed · %3$d skipped · %4$d ms</string>
+    <string name="engineering_lab_tests_diagnostics" translatable="false">Build diagnostics: %1$d</string>
+    <string name="engineering_lab_tests_no_shell" translatable="false">This workspace has no shell, so tests cannot run here. Discovery still works.</string>
+    <string name="engineering_lab_tests_logcat_title" translatable="false">Crash analysis</string>
+    <string name="engineering_lab_tests_logcat_hint" translatable="false">Paste logcat output (adb logcat -d). It is read on the device and never uploaded.</string>
+    <string name="engineering_lab_tests_logcat_action" translatable="false">Analyze crashes</string>
+    <string name="engineering_lab_tests_logcat_none" translatable="false">No FATAL EXCEPTION block was found in this text.</string>
+    <string name="engineering_lab_tests_logcat_found" translatable="false">%1$d crash(es) found</string>
+    <string name="engineering_lab_release_changelog" translatable="false">Changelog</string>
+    <string name="engineering_lab_release_changelog_title" translatable="false">Release notes from git</string>
+    <string name="engineering_lab_release_size" translatable="false">APK size</string>
+    <string name="engineering_lab_release_no_apk" translatable="false">No built APK in this workspace yet. Run a build and scan again.</string>
+    <string name="engineering_lab_release_apk_total" translatable="false">%1$s in %2$d entries</string>
+</resources>

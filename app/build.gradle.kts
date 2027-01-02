@@ -108,6 +108,45 @@ android {
                 System.getenv("AETHER_KEY_ALIAS")?.takeIf { it.isNotBlank() }?.let { keyAlias = it }
             }
         }
+        // Release signing is its own config, not the debug one. It uses AETHER_RELEASE_KEYSTORE_PATH
+        // (or -PaetherReleaseKeyStore) when a real release key exists, and otherwise falls back to the
+        // same stable key the debug config uses - that fallback is what keeps a CI-built APK
+        // installing over the previous build, and it is reported by `releaseSigningReport`.
+        create("release") {
+            val releaseKeyPath = System.getenv("AETHER_RELEASE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+                ?: rootProject.providers.gradleProperty("aetherReleaseKeyStore").orNull
+            // The fallback chain has to end at the key CI actually restores. tv-build.yml decodes the
+            // stable key to signing-keys/debug.keystore and sets no AETHER_KEYSTORE_PATH, so a chain
+            // that stopped at signing-keys/release.keystore left storeFile unset and
+            // :app:validateSigningRelease failed with "Keystore file not set for signing config release".
+            val candidates = listOfNotNull(
+                releaseKeyPath?.let { rootProject.file(it) },
+                System.getenv("AETHER_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let { rootProject.file(it) },
+                rootProject.providers.gradleProperty("aetherPhoneKeyStore").orNull?.let { rootProject.file(it) },
+                rootProject.file("signing-keys/release.keystore"),
+                rootProject.file("signing-keys/debug.keystore"),
+            )
+            val releaseKey = candidates.firstOrNull { it.isFile && it.canRead() } ?: candidates.last()
+            if (releaseKey.isFile && releaseKey.canRead()) {
+                storeFile = releaseKey
+                System.getenv("AETHER_RELEASE_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }?.let { storePassword = it }
+                    ?: System.getenv("AETHER_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }?.let { storePassword = it }
+                System.getenv("AETHER_RELEASE_KEY_PASSWORD")?.takeIf { it.isNotBlank() }?.let { keyPassword = it }
+                    ?: System.getenv("AETHER_KEY_PASSWORD")?.takeIf { it.isNotBlank() }?.let { keyPassword = it }
+                System.getenv("AETHER_RELEASE_KEY_ALIAS")?.takeIf { it.isNotBlank() }?.let { keyAlias = it }
+                    ?: System.getenv("AETHER_KEY_ALIAS")?.takeIf { it.isNotBlank() }?.let { keyAlias = it }
+            } else if (providers.gradleProperty("strictRelease").isPresent) {
+                throw GradleException(
+                    "strictRelease is set but no release keystore was found. Point AETHER_RELEASE_KEYSTORE_PATH " +
+                        "at the release key, or drop -PstrictRelease.",
+                )
+            } else {
+                logger.warn(
+                    "app: no release keystore found; the release build falls back to the debug key. " +
+                        "Pass -PstrictRelease to make this an error.",
+                )
+            }
+        }
     }
 
     testOptions {
@@ -123,10 +162,10 @@ android {
 
     buildTypes {
         release {
-            // Local alpha distribution: signed with the debug keystore so the
-            // APK installs without a release keystore. Swap to a dedicated
-            // signing config before any public/Play distribution.
-            signingConfig = signingConfigs.getByName("debug")
+            // Signed through the dedicated release config. When no release key is provided it
+            // carries the same stable key as the debug config, so an update still installs over the
+            // previous build. The Release Manager page reports which of the two is in use.
+            signingConfig = signingConfigs.getByName("release")
             // A release APK is never debuggable, regardless of the certificate.
             // Reuse the existing local key so Android accepts the update.
             isDebuggable = false

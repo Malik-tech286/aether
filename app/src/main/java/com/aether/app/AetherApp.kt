@@ -467,6 +467,7 @@ class AppContainer(val appContext: Context) {
         canRun = runtimePolicy::canRun,
     )
     val githubRepositories = com.aether.app.github.GitHubWorkspaces(this)
+    val engineeringLab = com.aether.app.engineeringlab.EngineeringLab(appContext, shellRouter, providers)
     val automation = com.aether.app.automation.AutomationManager(this)
     val reminders = com.aether.app.reminders.ReminderManager(appContext)
     val clockAlarms = com.aether.app.reminders.ClockAlarms(appContext)

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="persona_group">Persona</string>
-    <string name="persona_title">Persona</string>
-    <string name="persona_summary">Who the assistant is and how it talks. Sent with every chat and code request.</string>
-    <string name="persona_detail">Describe the assistant in your own words: its name, who it is, how it talks, and what it avoids. It applies to Chat and Code. Clearing the text turns the persona off.</string>
-    <string name="persona_field_label">Persona text</string>
-    <string name="persona_note">A persona changes identity and tone only. It never changes what the assistant may do.</string>
-    <string name="persona_reset">Reset to default</string>
-    <string name="persona_value_default">Default</string>
-    <string name="persona_value_custom">Custom</string>
-    <string name="persona_value_off">Off</string>
+    <string name="persona_group" translatable="false">Persona</string>
+    <string name="persona_title" translatable="false">Persona</string>
+    <string name="persona_summary" translatable="false">Who the assistant is and how it talks. Sent with every chat and code request.</string>
+    <string name="persona_detail" translatable="false">Describe the assistant in your own words: its name, who it is, how it talks, and what it avoids. It applies to Chat and Code. Clearing the text turns the persona off.</string>
+    <string name="persona_field_label" translatable="false">Persona text</string>
+    <string name="persona_note" translatable="false">A persona changes identity and tone only. It never changes what the assistant may do.</string>
+    <string name="persona_reset" translatable="false">Reset to default</string>
+    <string name="persona_value_default" translatable="false">Default</string>
+    <string name="persona_value_custom" translatable="false">Custom</string>
+    <string name="persona_value_off" translatable="false">Off</string>
 </resources>

@@ -17,10 +17,12 @@ class AetherGlassModeTest {
         assertEquals(AetherGlassMode.LIQUID, AetherGlassMode.resolve(true, true, 33))
     }
 
-    @Test fun oldSettingsStayOffAndPortableSettingsRetainBothSwitches() {
+    @Test fun missingSettingsDecodeToTheCurrentDefaultsAndPortableSettingsRoundTrip() {
+        // A settings file written before the glass switches existed has neither key. What matters is
+        // that it decodes to exactly the current defaults, whatever those defaults are, instead of
+        // failing or inventing a value.
         val old = Json.decodeFromString<AppSettings>("{}")
-        assertFalse(old.aetherGlassEnabled)
-        assertFalse(old.aetherLiquidGlass)
+        assertEquals(AppSettings(), old)
         assertEquals(.5f, old.aetherGlassTransparency)
         for (liquid in listOf(false, true)) {
             val saved = old.copy(aetherGlassEnabled = true, aetherLiquidGlass = liquid, aetherGlassTransparency = .8f)

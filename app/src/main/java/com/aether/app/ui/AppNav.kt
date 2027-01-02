@@ -604,6 +604,7 @@ fun AppNav(container: AppContainer) {
             savedAnswers = if (activeConversation.isChat) savedAnswerRows.filter { row -> sessions.any { it.id == row.sessionId } } else emptyList(),
             onOpenSavedAnswer = { viewingSavedAnswer = it },
             onBuild = { navigateFromSidebar { nav.navigate("build-test?session=${encode(workspaceSessionId.orEmpty())}&project=${encode(workspaceProjectId.orEmpty())}") } },
+            onLab = { navigateFromSidebar { nav.navigate("engineering-lab?session=${encode(workspaceSessionId.orEmpty())}&project=${encode(workspaceProjectId.orEmpty())}") } },
             onTerminal = { navigateFromSidebar { nav.navigate("terminal?session=${encode(workspaceSessionId.orEmpty())}&project=${encode(workspaceProjectId.orEmpty())}") } },
             onAutomation = { navigateFromSidebar { nav.navigate("automation") { launchSingleTop = true } } },
             onProviders = { navigateFromSidebar { nav.navigate("providers") { launchSingleTop = true } } },
@@ -1115,6 +1116,22 @@ fun AppNav(container: AppContainer) {
                             catch (e: Exception) { workspaceError = e.message }
                             finally { creatingProjectChat = false }
                         }
+                    },
+                )
+            }
+            composable("engineering-lab?session={session}&project={project}", arguments = listOf(
+                navArgument("session") { defaultValue = "" }, navArgument("project") { defaultValue = "" })) { entry ->
+                val labSessionId = entry.arguments?.getString("session")?.takeIf { it.isNotBlank() }
+                val labProjectId = entry.arguments?.getString("project")?.takeIf { it.isNotBlank() }
+                com.aether.app.ui.engineeringlab.EngineeringLabScreen(
+                    container = container,
+                    sessionId = labSessionId,
+                    projectId = labProjectId,
+                    onBack = androidx.lifecycle.compose.dropUnlessResumed { nav.popBackStack() },
+                    onOpenFile = { path, line ->
+                        nav.navigate(
+                            "viewer/${encode(path)}?line=$line&session=${encode(labSessionId.orEmpty())}&project=${encode(labProjectId.orEmpty())}",
+                        )
                     },
                 )
             }

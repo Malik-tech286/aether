@@ -117,6 +117,7 @@ internal fun ProjectNavigationSidebar(
     onProjectChat: (WorkProjectEntity) -> Unit, onProjects: () -> Unit,
     onChatActions: (SessionEntity) -> Unit, onAction: (SessionEntity, SidebarChatAction) -> Unit,
     onBuild: () -> Unit, onTerminal: () -> Unit, onAutomation: () -> Unit, onProviders: () -> Unit, onSettings: () -> Unit,
+    onLab: () -> Unit = {},
     workspaceLabel: String, workspaceSummary: String, onWorkspaces: () -> Unit,
     onCollapse: () -> Unit, currentRoute: String?, projectCreationEnabled: Boolean = true,
     changesSummary: String? = null, onChanges: () -> Unit = {},
@@ -253,6 +254,8 @@ internal fun ProjectNavigationSidebar(
                                 selected = currentRoute == "automation", onClick = onAutomation)
                             changesSummary?.let { SidebarToolTile(it, Icons.Outlined.Difference, Modifier.weight(1f), onClick = onChanges) }
                         }
+                        SidebarToolTile(uiContext.getString(R.string.engineering_lab_short), Icons.Outlined.Science, Modifier.fillMaxWidth(),
+                            selected = currentRoute?.startsWith("engineering-lab") == true, onClick = onLab)
                         SidebarToolTile(workspaceLabel, Icons.Outlined.FolderOpen, Modifier.fillMaxWidth(),
                             subtitle = workspaceSummary, onClick = onWorkspaces)
                     }

@@ -1,13 +1,13 @@
 <resources>
-    <string name="folder_display_title">Folder view</string>
-    <string name="folder_display_show">Show</string>
-    <string name="folder_display_sort">Sort by</string>
-    <string name="folder_display_all">All items</string>
-    <string name="folder_display_files">Files only</string>
-    <string name="folder_display_folders">Folders only</string>
-    <string name="folder_display_ascending">Name (A–Z)</string>
-    <string name="folder_display_descending">Name (Z–A)</string>
-    <string name="folder_display_extension">File extension</string>
-    <string name="folder_display_reset">Reset</string>
-    <string name="folder_display_no_kind">No items of this type</string>
+    <string name="folder_display_title" translatable="false">Folder view</string>
+    <string name="folder_display_show" translatable="false">Show</string>
+    <string name="folder_display_sort" translatable="false">Sort by</string>
+    <string name="folder_display_all" translatable="false">All items</string>
+    <string name="folder_display_files" translatable="false">Files only</string>
+    <string name="folder_display_folders" translatable="false">Folders only</string>
+    <string name="folder_display_ascending" translatable="false">Name (A–Z)</string>
+    <string name="folder_display_descending" translatable="false">Name (Z–A)</string>
+    <string name="folder_display_extension" translatable="false">File extension</string>
+    <string name="folder_display_reset" translatable="false">Reset</string>
+    <string name="folder_display_no_kind" translatable="false">No items of this type</string>
 </resources>

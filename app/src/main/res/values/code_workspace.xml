@@ -1,92 +1,92 @@
 <resources>
-    <string name="work_more">More</string>
-    <string name="work_start">What do you want to do?</string>
-    <string name="work_act">Make changes</string>
-    <string name="work_plan">Planning</string>
-    <string name="work_dual">Plan and execute</string>
-    <string name="work_act_detail">The agent can edit files and run checks. Choose a task or describe it below.</string>
-    <string name="work_plan_detail">The agent will inspect the project and propose a plan. File edits are disabled in this mode.</string>
-    <string name="work_dual_detail">Separate models handle planning and implementation.</string>
-    <string name="work_to_plan">Plan only</string>
-    <string name="work_to_act">Allow edits</string>
-    <string name="work_mention">\@ File</string>
-    <string name="work_make">Add a feature</string>
-    <string name="work_make_hint">Build it and check how it works</string>
-    <string name="work_make_example">Add a search filter to the file list</string>
-    <string name="work_debug">Fix a bug</string>
-    <string name="work_debug_hint">Find the cause and verify the fix</string>
-    <string name="work_debug_example">The draft disappears when I rotate the screen</string>
-    <string name="work_explain">Explain code</string>
-    <string name="work_explain_hint">Follow an example step by step</string>
-    <string name="work_explain_example">How does the app save a draft in @Editor.kt?</string>
-    <string name="work_tests">Write tests</string>
-    <string name="work_tests_hint">Cover normal and edge cases</string>
-    <string name="work_tests_example">Test empty input and emoji in the parser</string>
-    <string name="work_refactor">Simplify code</string>
-    <string name="work_refactor_hint">Keep the same behavior</string>
-    <string name="work_refactor_example">Remove repeated checks in the login form</string>
-    <string name="work_check">Check project</string>
-    <string name="work_check_hint">Run existing tests or build checks</string>
-    <string name="work_check_example">Run the tests for the changed module</string>
-    <string name="work_saved">Changes saved</string>
-    <string name="work_ready">Draft ready</string>
-    <string name="work_writing">Saving changes…</string>
-    <string name="work_details">Technical details</string>
-    <string name="work_hide_details">Hide details</string>
-    <string name="work_diff_legend">+ added   − removed</string>
-    <string name="work_preview_wrap">Wrap lines</string>
-    <string name="work_review_hint">Tap a file to compare versions</string>
-    <string name="work_explain_change">Explain changes</string>
-    <string name="work_ask_change">Explain what changed in %1$s. Walk through one example before and after the edit, and point out what to check.</string>
-    <string name="work_verified">Checks passed</string>
-    <string name="work_failed">Checks failed</string>
-    <string name="work_stale">Run checks again</string>
-    <string name="work_unknown">Result unconfirmed</string>
-    <string name="work_empty">No check results</string>
-    <string name="work_empty_detail">No build, test or lint result was recorded for these changes.</string>
-    <string name="work_summary">Passed %1$d of %2$d</string>
-    <string name="work_fail_count">Failed %1$d of %2$d</string>
-    <string name="work_recheck">Changes were made after the last successful check.</string>
-    <string name="work_check_action">Prepare a check</string>
-    <string name="work_check_request">Check the current state of the project. Run relevant existing tests and explain any failures.</string>
-    <string name="work_detail_action">Explain a failure</string>
-    <string name="work_fail_request">Find the cause of the failed check in this conversation. Look at the actual diagnostic, explain it simply and suggest a focused fix. Do not edit files.</string>
-    <string name="work_location">%1$s · lines %2$d–%3$d</string>
-    <string name="work_draft">Unsaved selection. Compare it with the file on disk before editing.</string>
-    <string name="work_scope">Focus on this selection. Read surrounding code if needed.</string>
-    <string name="work_sel_explain">Explain this code step by step with an example input and output. Explain unfamiliar terms. Do not edit files.</string>
-    <string name="work_sel_fix">Find the cause of the bug in this code, fix it and verify the result.</string>
-    <string name="work_sel_tests">Add tests for this code, including edge cases. Run them and report results.</string>
-    <string name="work_sel_refactor">Simplify this code while preserving behavior. Verify the result.</string>
-    <string name="work_ask">Ask your own question</string>
-    <string name="work_question">What should the agent look at?</string>
-    <string name="work_compose">Prepare message</string>
-    <string name="work_search_invalid">Invalid search pattern</string>
-    <string name="work_search_none">No matches</string>
-    <string name="work_replace_all">Replace all</string>
-    <string name="work_replace_question">Replace all %1$d matches in this file?</string>
-    <string name="work_only_changes">Changes only</string>
-    <string name="work_read">Read file</string>
-    <string name="work_info">File information</string>
-    <string name="work_list">Folder contents</string>
-    <string name="work_find">Find files</string>
-    <string name="work_grep">Search code</string>
-    <string name="work_graph">Code relationships</string>
-    <string name="work_impact">Change impact</string>
-    <string name="work_edit">Edit file</string>
-    <string name="work_write">Write file</string>
-    <string name="work_patch">Apply changes</string>
-    <string name="work_status">Git status</string>
-    <string name="work_diff">Git diff</string>
-    <string name="work_log">Git history</string>
-    <string name="work_todo">Task list</string>
-    <string name="work_command">Terminal command</string>
-    <string name="work_verify">Project check</string>
-    <string name="work_job">Background process</string>
-    <string name="work_load">Load instructions</string>
-    <string name="work_matches">Matches %1$d</string>
-    <string name="work_replace_hint">Review and replace all</string>
-    <string name="work_choose_task">Choose a task</string>
-    <string name="work_cursor">Ln %1$d, Col %2$d</string>
-    <string name="work_selection_count">Selected: %1$d</string>
+    <string name="work_more" translatable="false">More</string>
+    <string name="work_start" translatable="false">What do you want to do?</string>
+    <string name="work_act" translatable="false">Make changes</string>
+    <string name="work_plan" translatable="false">Planning</string>
+    <string name="work_dual" translatable="false">Plan and execute</string>
+    <string name="work_act_detail" translatable="false">The agent can edit files and run checks. Choose a task or describe it below.</string>
+    <string name="work_plan_detail" translatable="false">The agent will inspect the project and propose a plan. File edits are disabled in this mode.</string>
+    <string name="work_dual_detail" translatable="false">Separate models handle planning and implementation.</string>
+    <string name="work_to_plan" translatable="false">Plan only</string>
+    <string name="work_to_act" translatable="false">Allow edits</string>
+    <string name="work_mention" translatable="false">\@ File</string>
+    <string name="work_make" translatable="false">Add a feature</string>
+    <string name="work_make_hint" translatable="false">Build it and check how it works</string>
+    <string name="work_make_example" translatable="false">Add a search filter to the file list</string>
+    <string name="work_debug" translatable="false">Fix a bug</string>
+    <string name="work_debug_hint" translatable="false">Find the cause and verify the fix</string>
+    <string name="work_debug_example" translatable="false">The draft disappears when I rotate the screen</string>
+    <string name="work_explain" translatable="false">Explain code</string>
+    <string name="work_explain_hint" translatable="false">Follow an example step by step</string>
+    <string name="work_explain_example" translatable="false">How does the app save a draft in @Editor.kt?</string>
+    <string name="work_tests" translatable="false">Write tests</string>
+    <string name="work_tests_hint" translatable="false">Cover normal and edge cases</string>
+    <string name="work_tests_example" translatable="false">Test empty input and emoji in the parser</string>
+    <string name="work_refactor" translatable="false">Simplify code</string>
+    <string name="work_refactor_hint" translatable="false">Keep the same behavior</string>
+    <string name="work_refactor_example" translatable="false">Remove repeated checks in the login form</string>
+    <string name="work_check" translatable="false">Check project</string>
+    <string name="work_check_hint" translatable="false">Run existing tests or build checks</string>
+    <string name="work_check_example" translatable="false">Run the tests for the changed module</string>
+    <string name="work_saved" translatable="false">Changes saved</string>
+    <string name="work_ready" translatable="false">Draft ready</string>
+    <string name="work_writing" translatable="false">Saving changes…</string>
+    <string name="work_details" translatable="false">Technical details</string>
+    <string name="work_hide_details" translatable="false">Hide details</string>
+    <string name="work_diff_legend" translatable="false">+ added   − removed</string>
+    <string name="work_preview_wrap" translatable="false">Wrap lines</string>
+    <string name="work_review_hint" translatable="false">Tap a file to compare versions</string>
+    <string name="work_explain_change" translatable="false">Explain changes</string>
+    <string name="work_ask_change" translatable="false">Explain what changed in %1$s. Walk through one example before and after the edit, and point out what to check.</string>
+    <string name="work_verified" translatable="false">Checks passed</string>
+    <string name="work_failed" translatable="false">Checks failed</string>
+    <string name="work_stale" translatable="false">Run checks again</string>
+    <string name="work_unknown" translatable="false">Result unconfirmed</string>
+    <string name="work_empty" translatable="false">No check results</string>
+    <string name="work_empty_detail" translatable="false">No build, test or lint result was recorded for these changes.</string>
+    <string name="work_summary" translatable="false">Passed %1$d of %2$d</string>
+    <string name="work_fail_count" translatable="false">Failed %1$d of %2$d</string>
+    <string name="work_recheck" translatable="false">Changes were made after the last successful check.</string>
+    <string name="work_check_action" translatable="false">Prepare a check</string>
+    <string name="work_check_request" translatable="false">Check the current state of the project. Run relevant existing tests and explain any failures.</string>
+    <string name="work_detail_action" translatable="false">Explain a failure</string>
+    <string name="work_fail_request" translatable="false">Find the cause of the failed check in this conversation. Look at the actual diagnostic, explain it simply and suggest a focused fix. Do not edit files.</string>
+    <string name="work_location" translatable="false">%1$s · lines %2$d–%3$d</string>
+    <string name="work_draft" translatable="false">Unsaved selection. Compare it with the file on disk before editing.</string>
+    <string name="work_scope" translatable="false">Focus on this selection. Read surrounding code if needed.</string>
+    <string name="work_sel_explain" translatable="false">Explain this code step by step with an example input and output. Explain unfamiliar terms. Do not edit files.</string>
+    <string name="work_sel_fix" translatable="false">Find the cause of the bug in this code, fix it and verify the result.</string>
+    <string name="work_sel_tests" translatable="false">Add tests for this code, including edge cases. Run them and report results.</string>
+    <string name="work_sel_refactor" translatable="false">Simplify this code while preserving behavior. Verify the result.</string>
+    <string name="work_ask" translatable="false">Ask your own question</string>
+    <string name="work_question" translatable="false">What should the agent look at?</string>
+    <string name="work_compose" translatable="false">Prepare message</string>
+    <string name="work_search_invalid" translatable="false">Invalid search pattern</string>
+    <string name="work_search_none" translatable="false">No matches</string>
+    <string name="work_replace_all" translatable="false">Replace all</string>
+    <string name="work_replace_question" translatable="false">Replace all %1$d matches in this file?</string>
+    <string name="work_only_changes" translatable="false">Changes only</string>
+    <string name="work_read" translatable="false">Read file</string>
+    <string name="work_info" translatable="false">File information</string>
+    <string name="work_list" translatable="false">Folder contents</string>
+    <string name="work_find" translatable="false">Find files</string>
+    <string name="work_grep" translatable="false">Search code</string>
+    <string name="work_graph" translatable="false">Code relationships</string>
+    <string name="work_impact" translatable="false">Change impact</string>
+    <string name="work_edit" translatable="false">Edit file</string>
+    <string name="work_write" translatable="false">Write file</string>
+    <string name="work_patch" translatable="false">Apply changes</string>
+    <string name="work_status" translatable="false">Git status</string>
+    <string name="work_diff" translatable="false">Git diff</string>
+    <string name="work_log" translatable="false">Git history</string>
+    <string name="work_todo" translatable="false">Task list</string>
+    <string name="work_command" translatable="false">Terminal command</string>
+    <string name="work_verify" translatable="false">Project check</string>
+    <string name="work_job" translatable="false">Background process</string>
+    <string name="work_load" translatable="false">Load instructions</string>
+    <string name="work_matches" translatable="false">Matches %1$d</string>
+    <string name="work_replace_hint" translatable="false">Review and replace all</string>
+    <string name="work_choose_task" translatable="false">Choose a task</string>
+    <string name="work_cursor" translatable="false">Ln %1$d, Col %2$d</string>
+    <string name="work_selection_count" translatable="false">Selected: %1$d</string>
 </resources>
