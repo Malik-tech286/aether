@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Engineering Lab review round 2
+
+### Fixed
+
+- **Test Lab**: tests that live in the root project were dropped by module discovery, so a root-only project ran `:app:testDebugUnitTest` and failed; the root project now runs its own task and its own results directory. A report file that exists but holds no test case is no longer shown as a pass. Each module keeps its own summary, so a merged total is always attributable to a module and to a run id.
+- **Model Evaluation**: a token total computed from only some calls was presented as the model's total; usage coverage is now explicit and the cost stays unknown until every call reported usage. Prices are per provider, so the same model through a gateway is priced separately. The tool-call check is a real JSON parse instead of field regexes.
+- **Release Manager**: the manifest package is compared with the namespace rather than applicationId, so a legitimate applicationId suffix no longer raises a false blocker.
+- **Release signing** (from the previous round): the fallback chain now ends at the keystore CI actually restores, so `:app:assembleRelease` signs with the stable key again.
+- **Lab resources** (from the previous round): two strings with a bare apostrophe broke `:app:mergeDebugResources`; they are escaped, and the lab's strings are marked not-yet-translated so the localization parity tests pass.
+
+### Added
+
+- Integration tests that run Workspaces, Model Evaluation and the Test Lab over the same project as the security, supply-chain and release systems.
+
 ## Unreleased — Aether Engineering Lab
 
 ### Added

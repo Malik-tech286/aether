@@ -357,3 +357,30 @@ Integration
 - SSH execution from the device is unverified: the command construction is unit tested, the host is
   not reachable from here.
 - The Test Lab cannot cancel a running Gradle task from the page; a run stops at its 15 minute limit.
+
+## Review round 2 (2027-01-02)
+
+Verified by a real CI build (GitHub Actions, JDK 21, NDK 27.2.12479018) after the first
+`assembleRelease` attempt failed on signing and a second failed on a resource escape:
+
+Test Lab
+- Tests in the root project are their own module (`:`), with the root task and the root results
+  directory; they used to be dropped and sent to `:app`.
+- A report that exists but holds no test case is `NO_RESULTS`, and `FAILED` when the exit code
+  failed. Only a report with real passes is `PASSED`.
+- `TestLabSnapshot.moduleSummaries` keeps each module's summary next to the run id.
+
+Model Evaluation
+- `ModelMetrics.usageAttempts` / `usageComplete`: a total over a subset of calls is no longer
+  presented as the model's total, and `estimatedCostUsd` stays null until usage is complete.
+- `CostModel` takes a provider table consulted before the model table.
+- `ToolCallParser` parses JSON (kotlinx.serialization) and rejects trailing text, a non-string name,
+  an arguments value that is not an object, and a non-object root.
+
+Release Manager
+- The manifest package is compared with the namespace, which is what the attribute means; an
+  applicationId that differs from the namespace is legal and no longer reported as a blocker.
+
+Integration
+- `LabIntegrationTest` now also covers Workspaces (worktree parsing, conflict overlap, module
+  attribution) and Model Evaluation (two providers serving one model id stay separate rows).
