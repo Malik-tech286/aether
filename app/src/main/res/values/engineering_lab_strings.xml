@@ -42,7 +42,7 @@
     <string name="engineering_lab_workspaces_force">Remove anyway</string>
     <string name="engineering_lab_workspaces_detached">detached HEAD</string>
     <string name="engineering_lab_workspaces_empty">No worktrees beyond the main checkout.</string>
-    <string name="engineering_lab_workspaces_hint">List this repository's git worktrees, see which hold uncommitted work or conflicts, and create an isolated workspace on its own branch.</string>
+    <string name="engineering_lab_workspaces_hint">List this repository\'s git worktrees, see which hold uncommitted work or conflicts, and create an isolated workspace on its own branch.</string>
     <string name="engineering_lab_eval_run">Run benchmark</string>
     <string name="engineering_lab_eval_progress">%1$d / %2$d calls</string>
     <string name="engineering_lab_eval_hint">Pick two or more configured providers. Every model gets the same five tasks, and the ranking weighs quality, success, latency and cost. Calls are real and use your saved keys.</string>
@@ -55,7 +55,7 @@
     <string name="engineering_lab_eval_duration">Run took %1$d ms</string>
     <string name="engineering_lab_tests_discover">Discover tests</string>
     <string name="engineering_lab_tests_run">Run unit tests</string>
-    <string name="engineering_lab_tests_running">Running the project's Gradle test task. This can take minutes.</string>
+    <string name="engineering_lab_tests_running">Running the project\'s Gradle test task. This can take minutes.</string>
     <string name="engineering_lab_tests_hint">Find the unit and instrumentation tests this project already has, then run the unit tests through its own Gradle task and read the JUnit report it writes.</string>
     <string name="engineering_lab_tests_found">%1$d unit test files · %2$d instrumentation test files</string>
     <string name="engineering_lab_tests_result">%1$d passed · %2$d failed · %3$d skipped · %4$d ms</string>
