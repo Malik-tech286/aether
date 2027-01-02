@@ -1,74 +1,74 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="engineering_lab_title">مختبر أثير الهندسي</string>
-    <string name="engineering_lab_short">مختبر أثير</string>
-    <string name="engineering_lab_intro">ستة أنظمة هندسية تشتغل على المشروع المفتوح عندك، على الجهاز نفسه. مفيش أي حاجة بتترفع للإنترنت.</string>
-    <string name="engineering_lab_no_workspace">افتح مشروع أو مساحة عمل الأول، وبعدين ارجع هنا.</string>
-    <string name="engineering_lab_status_ready">جاهز</string>
-    <string name="engineering_lab_status_pending">لسه</string>
-    <string name="engineering_lab_not_ready">النظام ده لسه ما اتنفذش.</string>
-    <string name="engineering_lab_scan">افحص المشروع</string>
-    <string name="engineering_lab_scanning">بيفحص… %1$d ملف</string>
-    <string name="engineering_lab_security_hint">شغّل فحص عشان تتأكد إن مفيش مفاتيح أو أسرار مكتوبة في الكود، ولا مكوّنات مكشوفة في المانيفست، ولا صلاحيات خطرة، ولا إعدادات WebView أو TLS ضعيفة. كل نتيجة بتيجي بالملف ورقم السطر، وأي مفتاح بيتخفي في التقرير.</string>
-    <string name="engineering_lab_search">ابحث في النتائج</string>
-    <string name="engineering_lab_result_line">%1$d ملف اتفحص · %2$d مللي ثانية · %3$d ظاهر</string>
-    <string name="engineering_lab_no_findings">مفيش نتائج مطابقة للفلتر ده.</string>
-    <string name="engineering_lab_supply_scan">افحص المكتبات</string>
-    <string name="engineering_lab_supply_online">افحص الثغرات</string>
-    <string name="engineering_lab_supply_hint">افحص ملفات البناء عشان تجيب مكتبات Gradle وMaven وnpm وبايثون، والتزامات الترخيص، وتعمل SBOM. الفحص نفسه مش بيرفع أي حاجة.</string>
-    <string name="engineering_lab_supply_summary">%1$d مكتبة · %2$d مباشرة · %3$d غير مباشرة</string>
-    <string name="engineering_lab_supply_online_note">فحص الثغرات بيبعت اسم المكتبة والإصدار والنظام بس لـ osv.dev. مفيش أي ملف أو مسار أو مفتاح بيتبعت.</string>
-    <string name="engineering_lab_supply_advisories">الثغرات: %1$d مكتبة متأثرة، %2$d خطيرة أو عالية</string>
-    <string name="engineering_lab_supply_licenses">التزامات الترخيص</string>
-    <string name="engineering_lab_supply_warnings">ملاحظات</string>
-    <string name="engineering_lab_release_scan">افحص إعدادات الإصدار</string>
-    <string name="engineering_lab_release_hint">بيقرا ملف بناء موديول الأندرويد ويتأكد الإصدار هيطلع إيه فعلاً: الرقم والاسم، والتوقيع، والديبج، والتصغير، ومعرف التطبيق.</string>
-    <string name="engineering_lab_release_version">versionCode %1$s · versionName %2$s</string>
-    <string name="engineering_lab_release_sdk">minSdk %1$s · targetSdk %2$s · compileSdk %3$s</string>
-    <string name="engineering_lab_release_no_app_id">مفيش applicationId متعرّف</string>
-    <string name="engineering_lab_release_ready">مفيش مشاكل مانعة في إعدادات الإصدار دي.</string>
-    <string name="engineering_lab_release_blocked">%1$d مشكلة مانعة قبل ما الإصدار ده ينشر.</string>
-    <string name="engineering_lab_release_bump">معاينة ترقية الإصدار</string>
-    <string name="engineering_lab_release_bump_preview">هيبقى versionCode %1$s و versionName %2$s</string>
-    <string name="engineering_lab_release_bump_readonly">معاينة بس. مفيش أي حاجة اتكتبت في ملف البناء.</string>
-    <string name="engineering_lab_workspaces_refresh">تحديث</string>
-    <string name="engineering_lab_workspaces_create">مساحة عمل جديدة</string>
-    <string name="engineering_lab_workspaces_task">اسم المهمة</string>
-    <string name="engineering_lab_workspaces_create_confirm">إنشاء</string>
-    <string name="engineering_lab_workspaces_remove">حذف</string>
-    <string name="engineering_lab_workspaces_remove_confirm">تحذف %1$s؟ حالتها: %2$s.</string>
-    <string name="engineering_lab_workspaces_remove_confirm_action">احذف</string>
-    <string name="engineering_lab_workspaces_refused">الحذف اترفض</string>
-    <string name="engineering_lab_workspaces_force">احذف بالإجبار</string>
-    <string name="engineering_lab_workspaces_detached">HEAD مش على فرع</string>
-    <string name="engineering_lab_workspaces_empty">مفيش مساحات عمل غير النسخة الأساسية.</string>
-    <string name="engineering_lab_workspaces_hint">اعرض مساحات العمل (worktrees) بتاعة الريبو، وشوف أنهي واحدة فيها تغييرات لسه متعملتش كوميت أو تعارضات، واعمل مساحة معزولة على فرع لوحدها.</string>
-    <string name="engineering_lab_eval_run">شغّل الاختبار</string>
-    <string name="engineering_lab_eval_progress">%1$d / %2$d نداء</string>
-    <string name="engineering_lab_eval_hint">اختار اتنين أو أكتر من المزودين المضافين. كل موديل بياخد نفس الخمس مهام، والترتيب بيحسب الجودة والنجاح والسرعة والتكلفة. النداءات حقيقية وبتستخدم مفاتيحك المحفوظة.</string>
-    <string name="engineering_lab_eval_no_providers">مفيش مزود مضاف لسه. ضيف واحد من الإعدادات وارجع.</string>
-    <string name="engineering_lab_eval_no_model">مفيش موديل مختار</string>
-    <string name="engineering_lab_eval_ranking">الترتيب</string>
-    <string name="engineering_lab_eval_metrics">%1$d من %2$d نداء نجح · الجودة %3$d/100 · %4$d مللي ثانية في المتوسط</string>
-    <string name="engineering_lab_eval_cost">التكلفة التقديرية: $%1$.4f</string>
-    <string name="engineering_lab_eval_tools">صيغة نداء الأداة صحيحة: %1$d%%</string>
-    <string name="engineering_lab_eval_duration">الاختبار خد %1$d مللي ثانية</string>
-    <string name="engineering_lab_tests_discover">اكتشف الاختبارات</string>
-    <string name="engineering_lab_tests_run">شغّل اختبارات الوحدة</string>
-    <string name="engineering_lab_tests_running">بيشغّل مهمة Gradle بتاعة الاختبارات. ممكن تاخد دقايق.</string>
-    <string name="engineering_lab_tests_hint">اكتشف اختبارات الوحدة والاختبارات على الجهاز الموجودة في المشروع، وبعدين شغّل اختبارات الوحدة من خلال مهمة Gradle بتاعته واقرا تقرير JUnit اللي بيتكتب.</string>
-    <string name="engineering_lab_tests_found">%1$d ملف اختبار وحدة · %2$d ملف اختبار جهاز</string>
-    <string name="engineering_lab_tests_result">%1$d نجح · %2$d فشل · %3$d اتخطى · %4$d مللي ثانية</string>
-    <string name="engineering_lab_tests_diagnostics">تشخيصات البناء: %1$d</string>
-    <string name="engineering_lab_tests_no_shell">مساحة العمل دي من غير شِل، فالاختبارات مش هتشتغل هنا. الاكتشاف لسه شغال.</string>
-    <string name="engineering_lab_tests_logcat_title">تحليل الانهيارات</string>
-    <string name="engineering_lab_tests_logcat_hint">الصق مخرجات logcat (adb logcat -d). بتتقري على الجهاز ومش بتترفع لأي مكان.</string>
-    <string name="engineering_lab_tests_logcat_action">حلّل الانهيارات</string>
-    <string name="engineering_lab_tests_logcat_none">مفيش FATAL EXCEPTION في النص ده.</string>
-    <string name="engineering_lab_tests_logcat_found">اتلقى %1$d انهيار</string>
-    <string name="engineering_lab_release_changelog">سجل التغييرات</string>
-    <string name="engineering_lab_release_changelog_title">ملاحظات الإصدار من git</string>
-    <string name="engineering_lab_release_size">حجم الـAPK</string>
-    <string name="engineering_lab_release_no_apk">مفيش APK مبني في مساحة العمل لسه. شغّل build واعمل فحص تاني.</string>
-    <string name="engineering_lab_release_apk_total">%1$s في %2$d عنصر</string>
+    <string name="engineering_lab_title" translatable="false">مختبر أثير الهندسي</string>
+    <string name="engineering_lab_short" translatable="false">مختبر أثير</string>
+    <string name="engineering_lab_intro" translatable="false">ستة أنظمة هندسية تشتغل على المشروع المفتوح عندك، على الجهاز نفسه. مفيش أي حاجة بتترفع للإنترنت.</string>
+    <string name="engineering_lab_no_workspace" translatable="false">افتح مشروع أو مساحة عمل الأول، وبعدين ارجع هنا.</string>
+    <string name="engineering_lab_status_ready" translatable="false">جاهز</string>
+    <string name="engineering_lab_status_pending" translatable="false">لسه</string>
+    <string name="engineering_lab_not_ready" translatable="false">النظام ده لسه ما اتنفذش.</string>
+    <string name="engineering_lab_scan" translatable="false">افحص المشروع</string>
+    <string name="engineering_lab_scanning" translatable="false">بيفحص… %1$d ملف</string>
+    <string name="engineering_lab_security_hint" translatable="false">شغّل فحص عشان تتأكد إن مفيش مفاتيح أو أسرار مكتوبة في الكود، ولا مكوّنات مكشوفة في المانيفست، ولا صلاحيات خطرة، ولا إعدادات WebView أو TLS ضعيفة. كل نتيجة بتيجي بالملف ورقم السطر، وأي مفتاح بيتخفي في التقرير.</string>
+    <string name="engineering_lab_search" translatable="false">ابحث في النتائج</string>
+    <string name="engineering_lab_result_line" translatable="false">%1$d ملف اتفحص · %2$d مللي ثانية · %3$d ظاهر</string>
+    <string name="engineering_lab_no_findings" translatable="false">مفيش نتائج مطابقة للفلتر ده.</string>
+    <string name="engineering_lab_supply_scan" translatable="false">افحص المكتبات</string>
+    <string name="engineering_lab_supply_online" translatable="false">افحص الثغرات</string>
+    <string name="engineering_lab_supply_hint" translatable="false">افحص ملفات البناء عشان تجيب مكتبات Gradle وMaven وnpm وبايثون، والتزامات الترخيص، وتعمل SBOM. الفحص نفسه مش بيرفع أي حاجة.</string>
+    <string name="engineering_lab_supply_summary" translatable="false">%1$d مكتبة · %2$d مباشرة · %3$d غير مباشرة</string>
+    <string name="engineering_lab_supply_online_note" translatable="false">فحص الثغرات بيبعت اسم المكتبة والإصدار والنظام بس لـ osv.dev. مفيش أي ملف أو مسار أو مفتاح بيتبعت.</string>
+    <string name="engineering_lab_supply_advisories" translatable="false">الثغرات: %1$d مكتبة متأثرة، %2$d خطيرة أو عالية</string>
+    <string name="engineering_lab_supply_licenses" translatable="false">التزامات الترخيص</string>
+    <string name="engineering_lab_supply_warnings" translatable="false">ملاحظات</string>
+    <string name="engineering_lab_release_scan" translatable="false">افحص إعدادات الإصدار</string>
+    <string name="engineering_lab_release_hint" translatable="false">بيقرا ملف بناء موديول الأندرويد ويتأكد الإصدار هيطلع إيه فعلاً: الرقم والاسم، والتوقيع، والديبج، والتصغير، ومعرف التطبيق.</string>
+    <string name="engineering_lab_release_version" translatable="false">versionCode %1$s · versionName %2$s</string>
+    <string name="engineering_lab_release_sdk" translatable="false">minSdk %1$s · targetSdk %2$s · compileSdk %3$s</string>
+    <string name="engineering_lab_release_no_app_id" translatable="false">مفيش applicationId متعرّف</string>
+    <string name="engineering_lab_release_ready" translatable="false">مفيش مشاكل مانعة في إعدادات الإصدار دي.</string>
+    <string name="engineering_lab_release_blocked" translatable="false">%1$d مشكلة مانعة قبل ما الإصدار ده ينشر.</string>
+    <string name="engineering_lab_release_bump" translatable="false">معاينة ترقية الإصدار</string>
+    <string name="engineering_lab_release_bump_preview" translatable="false">هيبقى versionCode %1$s و versionName %2$s</string>
+    <string name="engineering_lab_release_bump_readonly" translatable="false">معاينة بس. مفيش أي حاجة اتكتبت في ملف البناء.</string>
+    <string name="engineering_lab_workspaces_refresh" translatable="false">تحديث</string>
+    <string name="engineering_lab_workspaces_create" translatable="false">مساحة عمل جديدة</string>
+    <string name="engineering_lab_workspaces_task" translatable="false">اسم المهمة</string>
+    <string name="engineering_lab_workspaces_create_confirm" translatable="false">إنشاء</string>
+    <string name="engineering_lab_workspaces_remove" translatable="false">حذف</string>
+    <string name="engineering_lab_workspaces_remove_confirm" translatable="false">تحذف %1$s؟ حالتها: %2$s.</string>
+    <string name="engineering_lab_workspaces_remove_confirm_action" translatable="false">احذف</string>
+    <string name="engineering_lab_workspaces_refused" translatable="false">الحذف اترفض</string>
+    <string name="engineering_lab_workspaces_force" translatable="false">احذف بالإجبار</string>
+    <string name="engineering_lab_workspaces_detached" translatable="false">HEAD مش على فرع</string>
+    <string name="engineering_lab_workspaces_empty" translatable="false">مفيش مساحات عمل غير النسخة الأساسية.</string>
+    <string name="engineering_lab_workspaces_hint" translatable="false">اعرض مساحات العمل (worktrees) بتاعة الريبو، وشوف أنهي واحدة فيها تغييرات لسه متعملتش كوميت أو تعارضات، واعمل مساحة معزولة على فرع لوحدها.</string>
+    <string name="engineering_lab_eval_run" translatable="false">شغّل الاختبار</string>
+    <string name="engineering_lab_eval_progress" translatable="false">%1$d / %2$d نداء</string>
+    <string name="engineering_lab_eval_hint" translatable="false">اختار اتنين أو أكتر من المزودين المضافين. كل موديل بياخد نفس الخمس مهام، والترتيب بيحسب الجودة والنجاح والسرعة والتكلفة. النداءات حقيقية وبتستخدم مفاتيحك المحفوظة.</string>
+    <string name="engineering_lab_eval_no_providers" translatable="false">مفيش مزود مضاف لسه. ضيف واحد من الإعدادات وارجع.</string>
+    <string name="engineering_lab_eval_no_model" translatable="false">مفيش موديل مختار</string>
+    <string name="engineering_lab_eval_ranking" translatable="false">الترتيب</string>
+    <string name="engineering_lab_eval_metrics" translatable="false">%1$d من %2$d نداء نجح · الجودة %3$d/100 · %4$d مللي ثانية في المتوسط</string>
+    <string name="engineering_lab_eval_cost" translatable="false">التكلفة التقديرية: $%1$.4f</string>
+    <string name="engineering_lab_eval_tools" translatable="false">صيغة نداء الأداة صحيحة: %1$d%%</string>
+    <string name="engineering_lab_eval_duration" translatable="false">الاختبار خد %1$d مللي ثانية</string>
+    <string name="engineering_lab_tests_discover" translatable="false">اكتشف الاختبارات</string>
+    <string name="engineering_lab_tests_run" translatable="false">شغّل اختبارات الوحدة</string>
+    <string name="engineering_lab_tests_running" translatable="false">بيشغّل مهمة Gradle بتاعة الاختبارات. ممكن تاخد دقايق.</string>
+    <string name="engineering_lab_tests_hint" translatable="false">اكتشف اختبارات الوحدة والاختبارات على الجهاز الموجودة في المشروع، وبعدين شغّل اختبارات الوحدة من خلال مهمة Gradle بتاعته واقرا تقرير JUnit اللي بيتكتب.</string>
+    <string name="engineering_lab_tests_found" translatable="false">%1$d ملف اختبار وحدة · %2$d ملف اختبار جهاز</string>
+    <string name="engineering_lab_tests_result" translatable="false">%1$d نجح · %2$d فشل · %3$d اتخطى · %4$d مللي ثانية</string>
+    <string name="engineering_lab_tests_diagnostics" translatable="false">تشخيصات البناء: %1$d</string>
+    <string name="engineering_lab_tests_no_shell" translatable="false">مساحة العمل دي من غير شِل، فالاختبارات مش هتشتغل هنا. الاكتشاف لسه شغال.</string>
+    <string name="engineering_lab_tests_logcat_title" translatable="false">تحليل الانهيارات</string>
+    <string name="engineering_lab_tests_logcat_hint" translatable="false">الصق مخرجات logcat (adb logcat -d). بتتقري على الجهاز ومش بتترفع لأي مكان.</string>
+    <string name="engineering_lab_tests_logcat_action" translatable="false">حلّل الانهيارات</string>
+    <string name="engineering_lab_tests_logcat_none" translatable="false">مفيش FATAL EXCEPTION في النص ده.</string>
+    <string name="engineering_lab_tests_logcat_found" translatable="false">اتلقى %1$d انهيار</string>
+    <string name="engineering_lab_release_changelog" translatable="false">سجل التغييرات</string>
+    <string name="engineering_lab_release_changelog_title" translatable="false">ملاحظات الإصدار من git</string>
+    <string name="engineering_lab_release_size" translatable="false">حجم الـAPK</string>
+    <string name="engineering_lab_release_no_apk" translatable="false">مفيش APK مبني في مساحة العمل لسه. شغّل build واعمل فحص تاني.</string>
+    <string name="engineering_lab_release_apk_total" translatable="false">%1$s في %2$d عنصر</string>
 </resources>
